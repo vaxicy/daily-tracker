@@ -5444,9 +5444,11 @@ initCustomScrollbar();
 const DD_CHEVRON =
   '<svg class="theme-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-function closeCustomSelects(except) {
-  document.querySelectorAll(".dd.open").forEach((d) => {
-    if (d !== except) d.classList.remove("open");
+// 同一时刻只允许一个下拉展开：打开任何一个，先把其余的（自定义下拉 / 主题 / 语言 / 默认首页）都关掉，
+// 否则两个菜单会叠在一起（用户截图反馈过）。
+function closeOtherDropdowns(except) {
+  document.querySelectorAll(".dd.open, .theme-dropdown.open").forEach((el) => {
+    if (el !== except) el.classList.remove("open");
   });
 }
 
@@ -5515,7 +5517,7 @@ function upgradeSelect(sel) {
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     const willOpen = !wrap.classList.contains("open");
-    closeCustomSelects(wrap);
+    closeOtherDropdowns(wrap);
     wrap.classList.toggle("open", willOpen);
     if (willOpen) renderMenu();
   });
@@ -5558,7 +5560,7 @@ document.addEventListener("click", (e) => {
   });
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeCustomSelects();
+  if (e.key === "Escape") closeOtherDropdowns();
 });
 
 upgradeSelects(); // 静态的三个：餐次 / 提醒间隔 / 自定义单位
@@ -5569,6 +5571,7 @@ const themeTriggerEl = document.getElementById("themeTrigger");
 if (themeTriggerEl && themeDropdownEl) {
   themeTriggerEl.addEventListener("click", (e) => {
     e.stopPropagation();
+    closeOtherDropdowns(themeDropdownEl);
     themeDropdownEl.classList.toggle("open");
   });
   document.addEventListener("click", (e) => {
@@ -5584,6 +5587,7 @@ const customTriggerEl = document.getElementById("customThemeTrigger");
 if (customTriggerEl && customDropdownEl) {
   customTriggerEl.addEventListener("click", (e) => {
     e.stopPropagation();
+    closeOtherDropdowns(customDropdownEl);
     customDropdownEl.classList.toggle("open");
   });
   document.addEventListener("click", (e) => {
@@ -5720,6 +5724,7 @@ function openDefaultHomeDropdown() {
   const dd = document.getElementById("defaultHomeDropdown");
   if (!dd) return;
   renderDefaultHomeOptions();
+  closeOtherDropdowns(dd);
   dd.classList.add("open");
   setTimeout(() => document.addEventListener("click", closeDefaultHomeOutside), 0);
 }
@@ -6054,7 +6059,9 @@ if (langTrigger) {
   langTrigger.addEventListener("click", (e) => {
     e.stopPropagation();
     const dd = document.getElementById("langDropdown");
-    if (dd) dd.classList.toggle("open");
+    if (!dd) return;
+    closeOtherDropdowns(dd);
+    dd.classList.toggle("open");
   });
 }
 // 点击外部关闭语言下拉
