@@ -1,8 +1,8 @@
 # Daily Habit Tracker / 吃喝拉撒 商店描述文案
 
 > 适用于 Chrome Web Store「说明 / Description」字段（上限 16,000 字符）。
-> 更新日期：2026-10-05
-> 功能版本：3.7.5
+> 更新日期：2026-10-30
+> 功能版本：3.7.6
 > 当前为简短版（每语 ~130–350 字符），如需详细版可参考 git 历史 2026-08-05 之前的版本。
 >
 > **语言表述约定（2026-09-25）**：商店文案里**不写具体语种数量**，统一写「多国语言 / multiple languages / varios idiomas …」
@@ -49,3 +49,9 @@ Daily Habit Tracker enregistre repas, eau, selles, miction et règles dans une e
 ## Русский
 
 Daily Habit Tracker — приватное локальное расширение для учёта питания, воды, стула, мочеиспускания и менструального цикла. Без интернета и регистрации: данные остаются на вашем устройстве. Есть Бристольская шкала, графики цикла, гибкие напоминания, экспорт и восстановление JSON, запись по Enter, несколько языков, множество тем и живой значок на иконке.
+
+---
+
+## Deutsch
+
+Daily Habit Tracker — private, lokale Erweiterung für Essen, Wasser, Stuhlgang, Urin und Periode. Kein Internet, keine Anmeldung: alle Daten bleiben auf deinem Gerät. Mit Bristol-Stuhlformen-Skala, Zyklusdiagrammen, flexiblen Erinnerungen, JSON-Export und -Wiederherstellung, Eintragen per Enter, mehreren Sprachen, vielen Designs und Live-Badge.

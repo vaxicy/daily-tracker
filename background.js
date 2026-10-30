@@ -229,6 +229,16 @@ const BG_I18N = {
     testNotifBody: "Это тестовое уведомление для проверки работы функций.",
     reminderNotifBody: "Пора: {label}!",
     reminderButton: "Понятно",
+  },
+  de: {
+    notifTitle: "Trinkerinnerung 💧",
+    notifBody: "Zeit zu trinken! Bleib hydriert, dann geht's dir besser.",
+    notifDrank: "Hab getrunken ✓",
+    notifSkip: "Überspringen",
+    testNotifTitle: "Testbenachrichtigung 🔔",
+    testNotifBody: "Dies ist eine Testbenachrichtigung, um zu prüfen, ob alles funktioniert.",
+    reminderNotifBody: "Zeit für: {label}!",
+    reminderButton: "Verstanden",
   }
 };
 

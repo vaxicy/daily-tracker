@@ -1388,6 +1388,7 @@ function showEatEditModal(dateStr, dayRecords) {
       <button class="edit-save-btn" id="eatAddBtn" style="background: var(--eat);font-size:12px;padding:6px 12px;">${t('makeUpCheckinBtn')}</button>
       </div>
     `;
+    upgradeSelects(editModalBody); // 补打卡表单里的餐次下拉换成自定义样式
 
     // 评价星级交互（5颗星，支持半星）
     const addRatingStars = document.querySelectorAll("#eatAddRating .star");
@@ -1657,6 +1658,7 @@ function showEatEditModal(dateStr, dayRecords) {
       <button class="edit-save-btn" id="eatAppendBtn" style="background:var(--eat);font-size:12px;padding:6px 12px;">${t('appendRecordBtn')}</button>
     </div>
   `;
+  upgradeSelects(editModalBody); // 每条记录的编辑表单 + 追加重置表单里的餐次下拉
 
   // 追加按钮事件
   document.getElementById("eatAppendBtn").addEventListener("click", () => {
@@ -5435,6 +5437,132 @@ function initCustomScrollbar() {
 
 initCustomScrollbar();
 
+// ==================== 原生 select → 自定义下拉 ====================
+// 原生 select 的箭头由系统绘制，颜色/圆角跟不了主题，各页样式也不统一。
+// 这里统一换成与「主题下拉」同款：隐藏的 <select> 仍是唯一数据源
+//（读 .value / 听 change 的代码一行都不用改），旁边渲染触发器 + 菜单。
+const DD_CHEVRON =
+  '<svg class="theme-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+function closeCustomSelects(except) {
+  document.querySelectorAll(".dd.open").forEach((d) => {
+    if (d !== except) d.classList.remove("open");
+  });
+}
+
+function upgradeSelect(sel) {
+  if (!sel || sel.dataset.ddReady === "1") return;
+  sel.dataset.ddReady = "1";
+
+  const wrap = document.createElement("span");
+  wrap.className = "dd";
+  if (sel.classList.contains("meal-type-select")) wrap.classList.add("dd-meal");
+  if (sel.classList.contains("custom-unit")) wrap.classList.add("dd-unit");
+
+  // 动态模板把尺寸写在 select 的内联样式里（flex:1 / min-width / padding）：
+  // 尺寸搬给 wrapper，padding 丢掉（触发器自己控制内边距）
+  const inline = (sel.getAttribute("style") || "").trim();
+  if (inline) {
+    const sizing = inline
+      .split(";")
+      .map((s) => s.trim())
+      .filter((s) => s && !/^padding/i.test(s))
+      .join("; ");
+    if (sizing) wrap.setAttribute("style", sizing);
+    sel.removeAttribute("style");
+  }
+
+  sel.classList.add("dd-native");
+  sel.tabIndex = -1;
+  sel.setAttribute("aria-hidden", "true");
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "dd-trigger";
+  btn.innerHTML = '<span class="dd-label"></span>' + DD_CHEVRON;
+
+  const menu = document.createElement("div");
+  menu.className = "dd-menu";
+  menu.setAttribute("role", "listbox");
+
+  const labelEl = btn.querySelector(".dd-label");
+
+  function syncLabel() {
+    const opt = sel.options[sel.selectedIndex];
+    labelEl.textContent = opt ? opt.textContent.trim() : "";
+    btn.title = labelEl.textContent;
+  }
+
+  function renderMenu() {
+    menu.innerHTML = "";
+    Array.from(sel.options).forEach((opt) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "dd-item" + (opt.selected ? " active" : "");
+      item.setAttribute("role", "option");
+      item.textContent = opt.textContent.trim();
+      item.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const changed = sel.value !== opt.value;
+        sel.value = opt.value; // 走下面的 setter，标签自动同步
+        if (changed) sel.dispatchEvent(new Event("change", { bubbles: true }));
+        wrap.classList.remove("open");
+      });
+      menu.appendChild(item);
+    });
+  }
+
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const willOpen = !wrap.classList.contains("open");
+    closeCustomSelects(wrap);
+    wrap.classList.toggle("open", willOpen);
+    if (willOpen) renderMenu();
+  });
+
+  // 程序里 sel.value = x（按时间自动选餐次、恢复已存间隔等）时标签也要跟着变
+  const valueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  if (valueDesc && valueDesc.get && valueDesc.set) {
+    Object.defineProperty(sel, "value", {
+      configurable: true,
+      get() { return valueDesc.get.call(sel); },
+      set(v) { valueDesc.set.call(sel, v); syncLabel(); },
+    });
+  }
+
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  wrap.appendChild(btn);
+  wrap.appendChild(menu);
+
+  sel.__ddSync = syncLabel; // 语言切换后重读 <option> 文案
+  syncLabel();
+  renderMenu();
+}
+
+function upgradeSelects(root) {
+  (root || document).querySelectorAll("select:not([data-dd-ready])").forEach(upgradeSelect);
+}
+
+// 语言切换会改 <option> 文案，触发器上的标签要重读一次
+function syncSelectLabels() {
+  document.querySelectorAll("select[data-dd-ready]").forEach((sel) => {
+    if (typeof sel.__ddSync === "function") sel.__ddSync();
+  });
+}
+
+// 点外面 / Esc 关掉（只注册一次）
+document.addEventListener("click", (e) => {
+  document.querySelectorAll(".dd.open").forEach((d) => {
+    if (!d.contains(e.target)) d.classList.remove("open");
+  });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeCustomSelects();
+});
+
+upgradeSelects(); // 静态的三个：餐次 / 提醒间隔 / 自定义单位
+
 // 绑定主题切换事件（自定义下拉框）
 const themeDropdownEl = document.getElementById("themeDropdown");
 const themeTriggerEl = document.getElementById("themeTrigger");
@@ -5831,6 +5959,7 @@ function renderLangOptions() {
     { id: "ko", label: t("langKo") },
     { id: "fr", label: t("langFr") },
     { id: "ru", label: t("langRu") },
+    { id: "de", label: t("langDe") },
   ];
   LANGS.forEach(l => {
     const item = document.createElement("div");
@@ -5867,12 +5996,13 @@ function selectLang(lang) {
     : lang === "es" ? t("langEs")
     : lang === "fr" ? t("langFr")
     : lang === "ru" ? t("langRu")
+    : lang === "de" ? t("langDe")
     : t("langEn");
   showToast(t("toastDefaultLang", { lang: langName }));
   // 同步刷新语言下拉、角标内容标签、喝水动态状态、bristol 选择器
   renderLangOptions();
   const lt = document.getElementById("langTriggerLabel");
-  if (lt) lt.textContent = t("lang" + (lang === "zh" ? "Zh" : lang === "ja" ? "Ja" : lang === "ko" ? "Ko" : lang === "es" ? "Es" : lang === "fr" ? "Fr" : lang === "ru" ? "Ru" : "En"));
+  if (lt) lt.textContent = t("lang" + (lang === "zh" ? "Zh" : lang === "ja" ? "Ja" : lang === "ko" ? "Ko" : lang === "es" ? "Es" : lang === "fr" ? "Fr" : lang === "ru" ? "Ru" : lang === "de" ? "De" : "En"));
   updateBadgeContentLabel();
   applyRunningUI(isRunning);
   applyNotifUI(notifToggle?.checked);
@@ -5896,6 +6026,7 @@ function refreshDynamicI18n() {
   if (typeof renderPoopAmountSelector === "function") renderPoopAmountSelector();
   if (typeof renderPeeColorSelector === "function") renderPeeColorSelector();
   if (typeof renderPoopColorSelector === "function") renderPoopColorSelector();
+  syncSelectLabels(); // 自定义下拉触发器的文案（餐次/间隔/单位）
   if (typeof updatePeriodToggleBtn === "function") updatePeriodToggleBtn();
   if (typeof updatePoopTodayStatus === "function") updatePoopTodayStatus();
   if (typeof updatePeeTodayStatus === "function") updatePeeTodayStatus();
@@ -5936,7 +6067,7 @@ loadLanguage(() => {
   // 渲染语言下拉并同步触发按钮文案
   renderLangOptions();
   const lt = document.getElementById("langTriggerLabel");
-  if (lt) lt.textContent = t("lang" + (currentLang === "zh" ? "Zh" : currentLang === "es" ? "Es" : currentLang === "ja" ? "Ja" : currentLang === "ko" ? "Ko" : currentLang === "fr" ? "Fr" : currentLang === "ru" ? "Ru" : "En"));
+  if (lt) lt.textContent = t("lang" + (currentLang === "zh" ? "Zh" : currentLang === "es" ? "Es" : currentLang === "ja" ? "Ja" : currentLang === "ko" ? "Ko" : currentLang === "fr" ? "Fr" : currentLang === "ru" ? "Ru" : currentLang === "de" ? "De" : "En"));
   applyI18n();
   // 动态渲染区域按已确定的语言重渲染一次：首次打开时它们可能与 loadTheme /
   // loadDefaultTab 抢跑，导致非中文界面出现中文文案（主题名、默认首页等）
@@ -7774,6 +7905,8 @@ function exportCsv(module) {
         ? { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner", snack: "Encas" }
         : currentLang === "ru"
         ? { breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин", snack: "Перекус" }
+        : currentLang === "de"
+        ? { breakfast: "Frühstück", lunch: "Mittag", dinner: "Abend", snack: "Snack" }
         : { breakfast: "早餐", lunch: "午餐", dinner: "晚餐", snack: "加餐" };
       headers = ["日期", "时间", "餐型", "评分", "饱腹度", "标签", "备注"];
       const records = rec || {};

@@ -1,0 +1,10 @@
+{
+  "name": {
+    "message": "Daily Habit Tracker - Essen, Wasser, Stuhl & Urin",
+    "description": "Extension name"
+  },
+  "description": {
+    "message": "Erfasse Essen, Wasser, Stuhlgang, Urin und Periode. Privater Gesundheits-Tracker, alle Daten bleiben lokal.",
+    "description": "Extension description"
+  }
+}

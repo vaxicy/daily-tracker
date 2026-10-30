@@ -70,6 +70,7 @@
       .page.active { display: block; }
 
       /* 底部导航 - 简洁圆点样式 */
+      /* 底部导航 - 简洁圆点样式（用户不喜欢胶囊版，2026-10-30 回退） */
       .bottom-nav {
         position: fixed;
         bottom: 0;
@@ -108,7 +109,7 @@
       .eat-icon {
         width: 32px;
         height: 32px;
-        border-radius: 9px;
+        border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -119,11 +120,11 @@
       
       .card {
         background: rgba(255,255,255,0.7);
-        border: 1px solid rgba(245,158,11,0.15);
-        border-radius: 14px;
+        border: 1px solid var(--card-border, rgba(245,158,11,0.15));
+        border-radius: 18px;
         padding: 14px;
         backdrop-filter: blur(12px);
-        box-shadow: 0 4px 16px rgba(245,158,11,0.1);
+        box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 10%, transparent);
         margin-bottom: 12px;
       }
       
@@ -137,7 +138,7 @@
         width: auto;
         max-width: 120px;
         padding: 8px 24px 8px 10px;
-        border-radius: 9px;
+        border-radius: 12px;
         border: 1px solid rgba(245,158,11,0.2);
         background: rgba(255,255,255,0.9);
         color: var(--text);
@@ -148,8 +149,9 @@
       }
       .meal-input {
         flex: 1;
+        min-width: 0;
         padding: 8px 12px;
-        border-radius: 9px;
+        border-radius: 12px;
         border: 1px solid rgba(245,158,11,0.2);
         background: rgba(255,255,255,0.9);
         color: var(--text);
@@ -162,7 +164,7 @@
       .btn-eat {
         width: 100%;
         padding: 9px 10px;
-        border-radius: 10px;
+        border-radius: 12px;
         border: none;
         background: linear-gradient(135deg, var(--eat), var(--eat2));
         color: var(--on-eat, #fff);
@@ -274,7 +276,7 @@
       .meal-cancel-btn {
         width: 32px;
         height: 32px;
-        border-radius: 9px;
+        border-radius: 12px;
         border: 1px solid rgba(245,158,11,0.2);
         background: rgba(255,255,255,0.9);
         color: var(--muted);
@@ -462,7 +464,7 @@
         justify-content: center;
         gap: 2px;
         padding: 4px 6px;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 1px solid rgba(245,158,11,0.2);
         background: rgba(245,158,11,0.06);
         color: var(--text);
@@ -508,7 +510,7 @@
         justify-content: center;
         gap: 2px;
         padding: 4px 6px;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 1px dashed rgba(245,158,11,0.4);
         background: rgba(245,158,11,0.03);
         color: var(--muted);
@@ -806,7 +808,7 @@
         text-align: center;
         padding: 10px;
         background: rgba(245,158,11,0.08);
-        border-radius: 10px;
+        border-radius: 12px;
       }
       .eat-stat-num { font-size: 20px; font-weight: 800; color: var(--eat-text, var(--eat)); }
       .eat-stat-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
@@ -842,7 +844,7 @@
       .eat-stats-card {
         background: var(--card-bg);
         border: 1px solid var(--card-border);
-        border-radius: 14px;
+        border-radius: 18px;
         padding: 14px;
         box-shadow: 0 4px 16px rgba(245,158,11,0.06);
         margin-bottom: 12px;
@@ -896,7 +898,7 @@
         align-items: center;
         gap: 4px;
         padding: 5px 8px;
-        border-radius: 14px;
+        border-radius: 18px;
         background: rgba(245,158,11,0.06);
         border: 1px solid rgba(245,158,11,0.12);
         font-size: 11px;
@@ -977,7 +979,7 @@
       select {
         flex: 1;
         padding: 7px 9px;
-        border-radius: 9px;
+        border-radius: 12px;
         border: 1px solid rgba(11,107,255,0.16);
         background: rgba(255,255,255,0.88);
         color: var(--text);
@@ -986,6 +988,120 @@
         font-size: 12px;
         cursor: pointer;
       }
+
+      /* ===== 自定义下拉（替代原生 select：原生箭头由系统绘制，颜色/圆角跟不了主题） =====
+         结构：<span class="dd"><select class="dd-native">…</select><button class="dd-trigger">…</button><div class="dd-menu">…</div></span>
+         select 只做数据源（隐藏），读 .value / 听 change 的代码一行不用改。 */
+      .dd {
+        position: relative;
+        display: inline-flex;
+        flex: 1;
+        min-width: 0;
+        vertical-align: middle;
+      }
+      .dd > select.dd-native { display: none; }
+      .dd-trigger {
+        width: 100%;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        /* 与 .theme-trigger 完全同一套观感：2px 主题描边 + 卡片底 + 12px/600 */
+        border: 2px solid var(--card-border, rgba(12,42,77,0.1));
+        background: var(--card-bg, #fff);
+        color: var(--text, #1f2937);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+      .dd-trigger:hover,
+      .dd.open .dd-trigger {
+        border-color: var(--primary-text, var(--primary));
+        box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 15%, transparent);
+      }
+      .dd-label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .dd-trigger .theme-chevron {
+        flex-shrink: 0;
+        color: var(--muted);
+        transition: transform 0.18s ease, color 0.2s ease;
+      }
+      .dd.open .dd-trigger .theme-chevron {
+        transform: rotate(180deg);
+        color: var(--primary-text, var(--primary));
+      }
+      .dd-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 60;
+        min-width: 100%;
+        width: max-content;
+        max-width: 200px;
+        padding: 4px;
+        border-radius: 12px;
+        /* 与 .theme-menu 同一套：2px 主题描边 + 同款阴影/内边距 */
+        border: 2px solid var(--card-border, rgba(12,42,77,0.1));
+        background: var(--modal-bg, var(--card-bg, #fff));
+        box-shadow: 0 8px 24px rgba(12,42,77,0.18);
+        max-height: 220px;
+        overflow-y: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        display: none;
+      }
+      .dd-menu::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+      .dd.open .dd-menu {
+        display: block;
+        animation: ddMenuIn 0.16s ease;
+      }
+      @keyframes ddMenuIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .dd-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        margin-bottom: 4px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text, #1f2937);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .dd-item:last-child { margin-bottom: 0; }
+      .dd-item:hover { background: var(--hover-bg, color-mix(in srgb, var(--primary) 8%, transparent)); }
+      .dd-item.active {
+        background: color-mix(in srgb, var(--primary) 12%, transparent);
+        color: var(--primary-text, var(--primary));
+      }
+      .dd-item.active::after { content: "✓"; margin-left: auto; font-size: 11px; }
+      /* 原 select 靠类名定的尺寸，搬到 wrapper 上（12px 内边距 + 箭头需要更宽一点） */
+      .dd.dd-meal { min-width: 88px; max-width: 128px; }
+      .dd.dd-unit { width: 84px; flex: 0 0 auto; }
       .custom-row {
         display: none;
         align-items: center;
@@ -996,7 +1112,7 @@
       .custom-input {
         flex: 1;
         padding: 7px 9px;
-        border-radius: 9px;
+        border-radius: 12px;
         border: 1px solid rgba(11,107,255,0.16);
         background: rgba(255,255,255,0.88);
         color: var(--text);
@@ -1012,7 +1128,7 @@
         width: 68px;
         flex: 0 0 auto;
         padding: 8px 10px;
-        border-radius: 9px;
+        border-radius: 12px;
         font-weight: 800;
         font-size: 12px;
         background: linear-gradient(135deg, var(--primary), var(--primary2));
@@ -1038,11 +1154,11 @@
         text-align: center;
         padding: 6px 8px;
         background: rgba(11,107,255,0.08);
-        border-radius: 10px;
+        border-radius: 12px;
       }
       .drink-stat-num { font-size: 16px; font-weight: 800; color: var(--primary-text, var(--primary)); }
       .drink-stat-label { font-size: 10px; color: var(--muted); margin-top: 1px; }
-      button { font: inherit; border: none; cursor: pointer; border-radius: 11px; padding: 10px 6px; font-weight: 700; font-size: 13px; transition: transform 100ms ease, opacity 100ms ease; }
+      button { font: inherit; border: none; cursor: pointer; border-radius: 12px; padding: 10px 6px; font-weight: 700; font-size: 13px; transition: transform 100ms ease, opacity 100ms ease; }
       .btn-primary {
         position: relative;
         background: linear-gradient(135deg, var(--primary), var(--primary2));
@@ -1078,7 +1194,7 @@
         justify-content: space-between;
         background: rgba(255,255,255,0.6);
         border: 1px solid rgba(11,107,255,0.1);
-        border-radius: 11px;
+        border-radius: 12px;
         padding: 10px 14px;
         margin-bottom: 12px;
         gap: 10px;
@@ -1100,8 +1216,10 @@
         min-width: 0;
         overflow: hidden;
       }
-      .switch-label { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .switch-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      /* 允许换行：德语/英语在「开始提醒 / 弹出通知」这种半宽开关里会被切掉 */
+      .switch-item > div { min-width: 0; }
+      .switch-label { font-size: 12px; line-height: 1.25; color: var(--text); overflow-wrap: break-word; }
+      .switch-sub { font-size: 10px; line-height: 1.3; color: var(--muted); overflow-wrap: break-word; }
 
       .toggle {
         position: relative;
@@ -1155,7 +1273,8 @@
         height: 24px;
         border-radius: 50%;
         border: none;
-        background: rgba(11,107,255,0.06);
+        /* 圆底跟着箭头颜色走（= 当前主题的主色），别再写死蓝/紫 */
+        background: color-mix(in srgb, currentColor 8%, transparent);
         color: var(--primary-text, var(--primary));
         font-size: 0;
         cursor: pointer;
@@ -1185,7 +1304,7 @@
         margin-left: 1px;
       }
       .nav-btn:hover {
-        background: rgba(139,92,246,0.2);
+        background: color-mix(in srgb, currentColor 18%, transparent);
       }
       .calendar-grid {
         display: grid;
@@ -1230,7 +1349,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 10px;
+        border-radius: 12px;
         font-size: 15px;
         font-weight: 600;
         cursor: pointer;
@@ -1287,7 +1406,7 @@
         pointer-events: auto;
       }
       .nav-btn.eat-nav:hover {
-        background: rgba(245,158,11,0.2);
+        background: color-mix(in srgb, currentColor 20%, transparent);
       }
 
       /* 吃页面日历样式 */
@@ -1344,10 +1463,10 @@
         background: rgba(184,51,77,0.2);
       }
       body[data-theme="xmas"] #pagePee .nav-btn {
-        background: rgba(184,51,77,0.1);
+        background: color-mix(in srgb, currentColor 10%, transparent);
       }
       body[data-theme="xmas"] #pagePee .nav-btn:hover {
-        background: rgba(184,51,77,0.2);
+        background: color-mix(in srgb, currentColor 20%, transparent);
       }
       /* xmas 主题：累计统计卡边框/阴影硬编码薄荷绿，覆盖深酒红 */
       body[data-theme="xmas"] .stats-card.pee-stats {
@@ -1391,10 +1510,10 @@
         background: rgba(232,60,145,0.24);
       }
       body[data-theme="winerose"] #pagePee .nav-btn {
-        background: rgba(232,60,145,0.12);
+        background: color-mix(in srgb, currentColor 12%, transparent);
       }
       body[data-theme="winerose"] #pagePee .nav-btn:hover {
-        background: rgba(232,60,145,0.24);
+        background: color-mix(in srgb, currentColor 24%, transparent);
       }
       /* winerose 主题：累计统计卡边框/阴影硬编码薄荷绿，覆盖深酒紫 */
       body[data-theme="winerose"] .stats-card.pee-stats {
@@ -1407,11 +1526,11 @@
         color: var(--eat-text, var(--eat));
       }
       #pageEat .nav-btn {
-        background: rgba(245,158,11,0.1);
+        background: color-mix(in srgb, currentColor 10%, transparent);
         color: var(--eat-text, var(--eat));
       }
       #pageEat .nav-btn:hover {
-        background: rgba(245,158,11,0.2);
+        background: color-mix(in srgb, currentColor 20%, transparent);
       }
 
       /* 撒页面日历样式 */
@@ -1437,11 +1556,11 @@
         color: var(--pee-text, var(--pee));
       }
       #pagePee .nav-btn {
-        background: rgba(16,185,129,0.1);
+        background: color-mix(in srgb, currentColor 10%, transparent);
         color: var(--pee-text, var(--pee));
       }
       #pagePee .nav-btn:hover {
-        background: rgba(16,185,129,0.2);
+        background: color-mix(in srgb, currentColor 20%, transparent);
       }
       #pagePee .weekday {
         color: var(--pee-text, var(--pee));
@@ -1502,7 +1621,7 @@
       .checkin-card {
         background: rgba(255,255,255,0.7);
         border: 1px solid rgba(139,92,246,0.2);
-        border-radius: 14px;
+        border-radius: 18px;
         padding: 14px;
         backdrop-filter: blur(12px);
         box-shadow: 0 4px 16px rgba(139,92,246,0.1);
@@ -1522,7 +1641,7 @@
         flex: 1;
         min-width: 0;
         padding: 10px 12px;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 1px solid rgba(139,92,246,0.25);
         background: rgba(255,255,255,0.95);
         color: var(--text);
@@ -1539,7 +1658,7 @@
       }
       .btn-poop {
         padding: 10px 18px;
-        border-radius: 10px;
+        border-radius: 12px;
         font-weight: 700;
         font-size: 13px;
         background: linear-gradient(135deg, var(--secondary), var(--secondary2));
@@ -1754,7 +1873,7 @@
       }
       .edit-fullness-btn {
         padding: 2px 5px;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 1px solid rgba(245, 158, 11, 0.2);
         background: rgba(255, 255, 255, 0.8);
         color: var(--text);
@@ -1822,7 +1941,7 @@
       /* 编辑弹窗中的小号排便量按钮 */
       .poop-amount-btn-sm {
         padding: 2px 8px;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 1px solid color-mix(in srgb, var(--poop), transparent 80%);
         background: rgba(255,255,255,0.8);
         color: var(--muted);
@@ -1887,7 +2006,7 @@
       /* 编辑弹窗中的小号尿量按钮 */
       .pee-amount-btn-sm {
         padding: 2px 8px;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 1px solid rgba(16,185,129,0.2);
         background: rgba(255,255,255,0.8);
         color: var(--muted);
@@ -1999,7 +2118,7 @@
       .today-records-section {
         margin-top: 14px;
         background: rgba(139,92,246,0.08);
-        border-radius: 10px;
+        border-radius: 12px;
         overflow: hidden;
       }
       .today-records-section.pee-section {
@@ -2118,7 +2237,7 @@
       .stats-card {
         background: var(--card-bg);
         border: 1px solid var(--card-border);
-        border-radius: 14px;
+        border-radius: 18px;
         padding: 14px;
         box-shadow: 0 4px 16px rgba(139,92,246,0.06);
       }
@@ -2338,7 +2457,7 @@
       .drink-edit-actions button {
         flex: 1;
         padding: 8px 0;
-        border-radius: 10px;
+        border-radius: 12px;
         border: none;
         font-size: 12px;
         font-weight: 700;
@@ -2383,7 +2502,7 @@
       .period-icon {
         width: 32px;
         height: 32px;
-        border-radius: 9px;
+        border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -2395,7 +2514,7 @@
       .period-card {
         background: rgba(255,255,255,0.7);
         border: 1px solid color-mix(in srgb, var(--period) 15%, transparent);
-        border-radius: 14px;
+        border-radius: 18px;
         padding: 14px;
         backdrop-filter: blur(12px);
         box-shadow: 0 4px 16px color-mix(in srgb, var(--period) 10%, transparent);
@@ -2744,7 +2863,7 @@
         width: 100%;
         padding: 9px 16px;
         font-size: 13px;
-        border-radius: 10px;
+        border-radius: 12px;
         margin-top: 10px;
       }
       .btn-period-clear {
@@ -2754,7 +2873,7 @@
       .period-stats-card {
         background: rgba(255,255,255,0.7);
         border: 1px solid color-mix(in srgb, var(--period) 15%, transparent);
-        border-radius: 14px;
+        border-radius: 18px;
         padding: 14px;
         backdrop-filter: blur(12px);
         box-shadow: 0 4px 16px color-mix(in srgb, var(--period) 8%, transparent);
@@ -2922,7 +3041,7 @@
         position: relative;
         background: var(--card-bg, #fff);
         border: 1px solid var(--card-border);
-        border-radius: 10px;
+        border-radius: 12px;
         padding: 8px 10px;
         font-size: 11px;
         line-height: 1.5;
@@ -3014,7 +3133,7 @@
       .period-predict-banner {
         margin: 10px 0 4px;
         padding: 8px 12px;
-        border-radius: 10px;
+        border-radius: 12px;
         background: color-mix(in srgb, var(--period) 10%, transparent);
         border: 1px dashed color-mix(in srgb, var(--period) 40%, transparent);
         color: var(--text);
@@ -3355,11 +3474,11 @@
         color: #BE185D;
       }
       body[data-theme="pink"] #pagePee .nav-btn {
-        background: rgba(190,24,93,0.1);
+        background: color-mix(in srgb, currentColor 10%, transparent);
         color: #BE185D;
       }
       body[data-theme="pink"] #pagePee .nav-btn:hover {
-        background: rgba(190,24,93,0.2);
+        background: color-mix(in srgb, currentColor 20%, transparent);
       }
       body[data-theme="pink"] #pagePee .weekday {
         color: #BE185D;
@@ -3405,24 +3524,28 @@
       .edit-modal-body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
       /* toast */
+      /* Toast：底部弹起的小气泡（主题色描边 + 回弹动画），不再是一条灰 */
       .toast {
         position: fixed;
         bottom: 38px; left: 50%;
-        transform: translateX(-50%) translateY(12px);
+        transform: translateX(-50%) translateY(16px) scale(0.92);
         opacity: 0;
         pointer-events: auto;
-        background: var(--toast-bg, rgba(12,42,77,0.85));
-        color: var(--toast-text, #fff);
-        padding: 6px 12px;
-        border-radius: 8px;
-        font-size: 11px;
-        transition: opacity 150ms ease, transform 150ms ease;
+        background: var(--toast-bg, var(--modal-bg, var(--card-bg, #fff)));
+        color: var(--toast-text, var(--text));
+        border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
+        padding: 8px 14px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 20%, transparent);
+        transition: opacity 180ms ease, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
         white-space: normal;
         max-width: 90%;
         text-align: center;
         z-index: 700;
       }
-      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 
       /* 编辑弹窗 */
       .edit-modal {
@@ -3539,7 +3662,7 @@
         display: flex;
         gap: 0;
         margin-bottom: 16px;
-        border-radius: 10px;
+        border-radius: 12px;
         overflow: hidden;
         background: rgba(12,42,77,0.06);
       }
@@ -3612,7 +3735,7 @@
       }
       .edit-group {
         background: rgba(12,42,77,0.03);
-        border-radius: 10px;
+        border-radius: 12px;
         padding: 10px 10px 4px;
         margin-bottom: 8px;
       }
@@ -3658,7 +3781,7 @@
 
       .edit-record-item {
         background: rgba(12,42,77,0.04);
-        border-radius: 10px;
+        border-radius: 12px;
         padding: 10px;
         margin-bottom: 10px;
       }
@@ -3717,7 +3840,7 @@
       .edit-tag.poop-tag-display {
         display: inline-block;
         padding: 2px 8px;
-        border-radius: 10px;
+        border-radius: 12px;
         background: rgba(139,92,246,0.10);
         border: 1px solid rgba(139,92,246,0.20);
         color: var(--secondary-text, var(--secondary));
@@ -3839,7 +3962,7 @@
       .edit-add-new-section {
         margin-top: 16px;
         background: rgba(12,42,77,0.04);
-        border-radius: 10px;
+        border-radius: 12px;
         padding: 10px;
       }
       .edit-add-title {
@@ -3936,8 +4059,9 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 10px 10px;
-        border-radius: 10px;
+        /* 右侧不留内边距：开关/胶囊的右缘与上面几个下拉完全对齐 */
+        padding: 10px 0 10px 10px;
+        border-radius: 12px;
         margin-bottom: 10px;
         background: rgba(12,42,77,0.03);
         transition: background 0.2s;
@@ -4010,7 +4134,7 @@
         align-items: center;
         gap: 8px;
         padding: 8px 12px;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 2px solid var(--card-border, rgba(12,42,77,0.1));
         background: var(--card-bg, #fff);
         color: var(--text);
@@ -4058,7 +4182,7 @@
         z-index: 50;
         background: var(--card-bg, #fff);
         border: 2px solid var(--card-border, rgba(12,42,77,0.1));
-        border-radius: 10px;
+        border-radius: 12px;
         box-shadow: 0 8px 24px rgba(12,42,77,0.18);
         padding: 4px;
         display: none;
@@ -4097,7 +4221,7 @@
       /* 最后一行不留间距，菜单底部才不会多出一段空隙 */
       .theme-item:last-child { margin-bottom: 0; }
       .theme-item:hover {
-        background: var(--hover-bg, rgba(12,42,77,0.06));
+        background: var(--hover-bg, color-mix(in srgb, var(--primary) 8%, transparent));
       }
       .theme-item.active {
         background: color-mix(in srgb, var(--primary) 12%, transparent);
@@ -4145,7 +4269,7 @@
         position: relative;
         margin-top: 8px;
         padding: 10px;
-        border-radius: 10px;
+        border-radius: 12px;
         background: rgba(11,107,255,0.06);
         border: 1px solid rgba(11,107,255,0.2);
       }
@@ -4290,11 +4414,11 @@
         overflow: visible !important;
       }
       #pageDrink .nav-btn {
-        background: rgba(11,107,255,0.08);
+        background: color-mix(in srgb, currentColor 8%, transparent);
         color: var(--primary-text, var(--primary));
       }
       #pageDrink .nav-btn:hover {
-        background: rgba(11,107,255,0.2);
+        background: color-mix(in srgb, currentColor 20%, transparent);
       }
       .drink-wd { color: var(--primary-text, var(--primary)); }
 
@@ -4515,6 +4639,14 @@
         transition: background-color 0.35s ease, color 0.35s ease,
                    border-color 0.35s ease, box-shadow 0.35s ease,
                    opacity 0.2s ease, transform 0.2s ease;
+      }
+
+      /* 按下有"果冻感"：轻轻回缩一下再弹回 */
+      .btn-eat:active, .btn-poop:active, .btn-primary:active, .btn-secondary:active,
+      .custom-apply:active, .dd-trigger:active, .theme-trigger:active,
+      .sidebar-value-btn:active, .edit-save-btn:active, .nav-dot:active,
+      .dd-item:active, .theme-item:active {
+        transform: scale(0.96);
       }
 
       /* ============ 主题背景氛围（每主题一套极淡渐变） ============ */
@@ -4885,7 +5017,7 @@
       }
 
       body[data-theme="dark"] .calendar-nav .nav-btn {
-        background: rgba(148,163,184,0.1);
+        background: color-mix(in srgb, currentColor 10%, transparent);
         color: var(--text, #e2e8f0);
       }
 
@@ -5970,7 +6102,7 @@
       }
 
       body[data-theme="winerose"] .calendar-nav .nav-btn {
-        background: rgba(216,205,224,0.1);
+        background: color-mix(in srgb, currentColor 10%, transparent);
         color: var(--text, #F8F4EC);
       }
 
@@ -6834,7 +6966,7 @@
         <!-- 周期记录（时间轴） -->
         <div style="margin-top:14px;">
           <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;" data-i18n="periodCycleTableTitle">周期记录</div>
-          <div id="periodCycleTable" style="max-height:240px;overflow-y:auto;padding:10px 8px 10px 12px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;"></div>
+          <div id="periodCycleTable" style="max-height:240px;overflow-y:auto;padding:10px 8px 10px 12px;background:var(--card-bg);border:1px solid var(--card-border);border-radius: 12px;"></div>
         </div>
       </div>
     </div>
@@ -6934,7 +7066,7 @@
         <button type="button" class="theme-trigger" id="langTrigger" data-i18n-title="language">
           <span class="theme-swatch" id="langSwatch">🌐</span>
           <span class="theme-current" id="langTriggerLabel"></span>
-          <span class="theme-caret">▾</span>
+          <svg class="theme-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         <div class="theme-menu" id="langMenu"></div>
       </div>
@@ -6985,9 +7117,9 @@
         <div class="sidebar-item-left">
           <span class="sidebar-item-name" data-i18n="badgeContent">角标内容</span>
         </div>
-        <button class="sidebar-value-btn" id="badgeContentBtn">
+        <button class="sidebar-value-btn" id="badgeContentBtn" type="button">
           <span id="badgeContentLabel">今日喝水</span>
-          <span class="sidebar-value-arrow">▼</span>
+          <svg class="theme-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
       </div>
 
@@ -7024,10 +7156,10 @@
         <div class="support-title" style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;" data-i18n="donateTitle">☕ 支持开发者</div>
         <div class="support-desc" style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:10px;" data-i18n="donateDesc">如果这个扩展帮到了你，可以请作者喝杯咖啡 ☕</div>
         <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;">
-          <button class="donate-btn" id="donateBtn" style="flex:1;max-width:120px;padding:7px 0;border-radius:10px;border:2px solid transparent;background:linear-gradient(135deg,var(--eat),var(--eat2));color:#fff;font-size:11px;font-weight:700;cursor:pointer;transition:all 0.2s;box-shadow:0 2px 8px rgba(245,158,11,0.25);">
+          <button class="donate-btn" id="donateBtn" style="flex:1;max-width:120px;padding:7px 0;border-radius: 12px;border:2px solid transparent;background:linear-gradient(135deg,var(--eat),var(--eat2));color:#fff;font-size:11px;font-weight:700;cursor:pointer;transition:all 0.2s;box-shadow:0 2px 8px rgba(245,158,11,0.25);">
             <span>💚</span><span>微信赞赏</span>
           </button>
-          <a class="support-paypal-btn" id="supportPaypalBtn" href="https://www.paypal.com/ncp/payment/4WSMFVKGCDFRS" target="_blank" style="flex:1;max-width:120px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:7px 0;border-radius:10px;border:2px solid transparent;background:linear-gradient(135deg,#ffc439,#f7b731);color:#111;font-size:11px;font-weight:700;text-decoration:none;box-shadow:0 2px 8px rgba(255,196,57,0.3);transition:all 0.2s;">
+          <a class="support-paypal-btn" id="supportPaypalBtn" href="https://www.paypal.com/ncp/payment/4WSMFVKGCDFRS" target="_blank" style="flex:1;max-width:120px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:7px 0;border-radius: 12px;border:2px solid transparent;background:linear-gradient(135deg,#ffc439,#f7b731);color:#111;font-size:11px;font-weight:700;text-decoration:none;box-shadow:0 2px 8px rgba(255,196,57,0.3);transition:all 0.2s;">
             🌐 PayPal
           </a>
         </div>
@@ -7155,14 +7287,15 @@
     }
     .badge-modal-overlay.hidden { display: none; }
     .badge-modal {
-      background: var(--card-bg, #fff);
-      border-radius: 12px;
+      background: var(--modal-bg, var(--card-bg, #fff));
+      border: 2px solid var(--card-border, rgba(12,42,77,0.1));
+      border-radius: 18px;
       width: 300px;
       max-height: 80vh;
       overflow-y: auto;
       scrollbar-width: none;
       -ms-overflow-style: none;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      box-shadow: 0 12px 32px rgba(12,42,77,0.22);
       animation: badgeModalIn 0.2s ease;
     }
     @keyframes badgeModalIn {
@@ -7172,7 +7305,7 @@
     .badge-modal-header {
       display: flex; justify-content: space-between; align-items: center;
       padding: 14px 16px;
-      border-bottom: 1px solid var(--border-color, #e5e7eb);
+      border-bottom: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
     }
     .badge-modal-title { font-weight: 600; font-size: 15px; }
     .badge-modal-close {
@@ -7190,38 +7323,53 @@
       letter-spacing: 0.5px;
     }
     .badge-modal-options { display: flex; flex-direction: column; gap: 4px; }
+    /* 选项外观与 .dd-item / .theme-item 一致：透明底 + 主题色淡底 hover + 选中打 ✓ */
     .badge-modal-option {
-      padding: 7px 10px;
-      border: 1px solid var(--border-color, #e5e7eb);
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid transparent;
       border-radius: 8px;
-      background: var(--card-bg, #fff);
+      background: transparent;
       color: var(--text, #1f2937);
       cursor: pointer;
-      font-size: 13px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
       text-align: left;
-      transition: background 0.15s, border-color 0.15s;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
     }
-    .badge-modal-option:hover { background: var(--hover-bg, #f3f4f6); }
+    .badge-modal-option:hover { background: var(--hover-bg, color-mix(in srgb, var(--primary) 8%, transparent)); }
     .badge-modal-option.active {
-      background: var(--accent, #1a73e8);
-      color: #fff;
-      border-color: var(--accent, #1a73e8);
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary-text, var(--primary));
+      border-color: color-mix(in srgb, var(--primary) 24%, transparent);
     }
+    .badge-modal-option.active::after {
+      content: "✓";
+      margin-left: auto;
+      font-size: 11px;
+    }
+    /* 侧边栏里「值 + 箭头」的小胶囊：与 .theme-trigger / .dd-trigger 同一套观感 */
     .sidebar-value-btn {
-      display: flex; align-items: center; gap: 6px;
-      padding: 5px 12px;
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 8px;
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 11px;
+      border: 2px solid var(--card-border, rgba(12,42,77,0.1));
+      border-radius: 12px;
       background: var(--card-bg, #fff);
       color: var(--text, #1f2937);
       cursor: pointer;
-      font-size: 13px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
       white-space: nowrap;
       flex-shrink: 0;
-      transition: border-color 0.15s;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .sidebar-value-btn:hover { border-color: var(--accent, #1a73e8); }
-    .sidebar-value-arrow { font-size: 10px; color: var(--muted, #6b7280); }
+    .sidebar-value-btn:hover {
+      border-color: var(--primary-text, var(--primary));
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 15%, transparent);
+    }
+    .sidebar-value-btn .theme-chevron { color: var(--muted, #6b7280); flex-shrink: 0; }
 
     /* ===== 内联确认弹窗（替代浏览器 confirm） ===== */
     .inline-confirm-overlay {
@@ -7238,7 +7386,7 @@
     .inline-confirm-overlay.show { display: flex; }
     .inline-confirm-box {
       background: #fff;
-      border-radius: 14px;
+      border-radius: 18px;
       width: 260px;
       max-width: 90%;
       padding: 18px 18px 14px;
@@ -7393,7 +7541,7 @@
     .ct-act-btn {
       flex: 1; padding: 7px 10px;
       border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
-      border-radius: 10px;
+      border-radius: 12px;
       background: color-mix(in srgb, var(--primary) 10%, transparent);
       color: var(--primary-text, var(--primary)); font-size: 11px; font-weight: 600;
       font-family: inherit; cursor: pointer;
@@ -7430,7 +7578,7 @@
     .ct-audit-fix:hover { background: color-mix(in srgb, var(--primary) 14%, transparent); }
     .ct-preview {
       display: flex; align-items: center; gap: 8px;
-      padding: 8px 10px; border-radius: 10px; margin: 12px 0 8px;
+      padding: 8px 10px; border-radius: 12px; margin: 12px 0 8px;
       background: var(--card-bg, #fff);
       border: 2px solid var(--card-border, rgba(12,42,77,0.1));
     }
@@ -7542,7 +7690,7 @@
     /* 原生上下箭头完整居中显示（默认高度会随输入框被压扁） */
     .pp-num::-webkit-inner-spin-button { opacity: 1; height: 22px; margin: 0; }
     .pp-preview {
-      margin: 10px 0 6px; padding: 8px 10px; border-radius: 10px;
+      margin: 10px 0 6px; padding: 8px 10px; border-radius: 12px;
       background: color-mix(in srgb, var(--period) 10%, transparent);
       border: 1px dashed color-mix(in srgb, var(--period) 40%, transparent);
       color: var(--text); font-size: 12px; font-weight: 600; text-align: center;
