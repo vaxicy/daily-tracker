@@ -9,13 +9,139 @@ let customThemes = {};
 // 注意：Chrome Extension 使用 chrome.notifications API（由 manifest.json 声明）
 // 不需要使用 Web Notification API (window.Notification)
 let toastTimer = null;
-function showToast(msg) {
+function hideToast() {
   const toast = document.getElementById("toast");
-  toast.textContent = msg;
+  if (toast) toast.classList.remove("show");
+  clearTimeout(toastTimer);
+}
+// 第二个参数可选：{ action: "撤销", onAction: fn, duration: 3000 }
+function showToast(msg, opts) {
+  const toast = document.getElementById("toast");
+  if (!toast) return;
+  toast.textContent = "";
+  toast.classList.toggle("has-action", !!(opts && opts.action));
+  const text = document.createElement("span");
+  text.className = "toast-text";
+  text.textContent = msg;
+  toast.appendChild(text);
+  if (opts && opts.action) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-action";
+    btn.textContent = opts.action;
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hideToast();
+      if (typeof opts.onAction === "function") opts.onAction();
+    });
+    toast.appendChild(btn);
+  }
   toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), (opts && opts.duration) || 2000);
 }
+
+// ==================== Ctrl+Z 撤销（写前快照，内存栈）====================
+// 记录类 + "编辑"类操作统一走这里：写入 storage 前把旧值压栈，
+// Ctrl+Z 或 Toast 里的「撤销」都能回退最近一次（深度 20）。
+// 纯偏好选择（主题切换 / 语言 / 角标内容 / 默认首页）刻意不入栈。
+const UNDO_DEPTH = 20;
+const undoStack = [];
+
+// 用前后记录条数判断操作类型，给撤销提示选文案
+function inferUndoOp(before, after) {
+  const count = (v) => {
+    if (!v) return 0;
+    if (Array.isArray(v)) return v.length;
+    return Object.keys(v).reduce((n, k) => n + (Array.isArray(v[k]) ? v[k].length : 1), 0);
+  };
+  const a = count(before), b = count(after);
+  if (b > a) return "add";
+  if (b < a) return "delete";
+  return "edit";
+}
+
+function pushUndo(key, before, after, op) {
+  let snapshot = before;
+  if (before && typeof before === "object") {
+    try { snapshot = JSON.parse(JSON.stringify(before)); } catch (e) { snapshot = before; }
+  }
+  undoStack.push({ key, before: snapshot, op: op || inferUndoOp(before, after), ts: Date.now() });
+  if (undoStack.length > UNDO_DEPTH) undoStack.shift();
+}
+
+// 通用写入：先读旧值入栈，再写（内存里已被改过的场景也能拿到真正的旧值）
+function setWithUndo(key, value, cb) {
+  chrome.storage.local.get([key], (cur) => {
+    pushUndo(key, cur ? cur[key] : undefined, value);
+    chrome.storage.local.set({ [key]: value }, () => {
+      if (chrome.runtime.lastError) console.error("[undo] 保存失败", key, chrome.runtime.lastError.message);
+      if (typeof cb === "function") cb();
+    });
+  });
+}
+
+// 给「已删除 / 已修改」这类 toast 挂一个撤销按钮（3 秒内可点）
+function undoToastOpts() {
+  return { action: t("undoLast"), onAction: undoLast, duration: 3000 };
+}
+
+function undoToastText(op) {
+  if (op === "delete") return t("undoDelete");
+  if (op === "edit") return t("undoEdit");
+  return t("toastUndoSuccess");
+}
+
+// 撤销后原地刷新受影响页面（不切页）+ 角标
+function refreshAfterUndo(key) {
+  const run = (fn, arg) => {
+    if (typeof fn !== "function") return;
+    try { fn(arg); } catch (e) { console.warn("[undo] 刷新失败", key, e); }
+  };
+  if (key === "mealRecords") { run(updateMealRecords); run(renderEatCalendar); run(renderEatStats); }
+  else if (key === "drinkRecords") { run(updateDrinkUI); run(updateDrinkStats); run(renderDrinkCalendar); run(updateDrinkCounterDisplay); }
+  else if (key === "poopRecords") { run(renderPoopCalendar); run(updatePoopTodayStatus); run(updatePoopStats); }
+  else if (key === "peeRecords") { run(renderPeeCalendar); run(updatePeeTodayStatus); run(updatePeeStats); }
+  else if (key === "periodCycles") { run(renderPeriodCalendar); run(updatePeriodStats); run(updatePeriodToggleBtn); run(renderPeriodBarChart); run(renderPeriodCycleTable); }
+  else if (key === "customReminders") { run(loadReminders, () => run(renderReminderList)); }
+  else if (key === "customMealTags") { run(loadCustomTags, () => run(renderMealTags)); }
+  else if (key === "customThemes") { run(renderCustomOptions); run(updateCustomTriggerUI); }
+  run(updateBadge);
+}
+
+let undoing = false; // 防连击：上一笔还在写 storage 时忽略新的 Ctrl+Z，避免乱序写回
+function undoLast() {
+  if (undoing) return;
+  const item = undoStack.pop();
+  if (!item) { showToast(t("undoNothing")); return; }
+  undoing = true;
+  // 编辑弹窗开着时先关掉：否则表单里是"改完的值"，再点保存会把撤销结果盖回去
+  const em = document.getElementById("editModal");
+  if (em && em.classList.contains("show")) {
+    try { hideEditModal(); } catch (e) { console.warn("[undo] 关闭弹窗失败", e); }
+  }
+  const done = () => {
+    undoing = false;
+    refreshAfterUndo(item.key);
+    try { chrome.runtime.sendMessage({ type: "REFRESH_REMINDERS" }).catch(() => {}); } catch (e) {}
+    showToast(undoToastText(item.op), { action: t("undoLast"), onAction: undoLast, duration: 3000 });
+  };
+  if (item.before === undefined || item.before === null) {
+    chrome.storage.local.remove([item.key, item.key + "Backup"], done);
+  } else {
+    chrome.storage.local.set({ [item.key]: item.before, [item.key + "Backup"]: item.before }, done);
+  }
+}
+
+// Ctrl+Z / ⌘Z：输入框、下拉、可编辑区里让路给浏览器原生的文字撤销
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+  if (String(e.key).toLowerCase() !== "z") return;
+  const el = e.target;
+  if (el && typeof el.closest === "function" && el.closest("input, textarea, select, [contenteditable='true']")) return;
+  e.preventDefault();
+  undoLast();
+});
 
 // ==================== 通用自定义 tooltip（替代原生 title）====================
 let customTooltipEl = null;
@@ -143,7 +269,7 @@ function migrateFullnessData() {
         persistRecords('mealRecords', records, () => {
           console.log("Fullness data migrated successfully");
           resolve();
-        });
+        }, { skipUndo: true });
       } else {
         resolve();
       }
@@ -403,11 +529,12 @@ function _deleteRecordFromStorage(key, targetDate, idx, callback) {
   chrome.storage.local.get([key], (data) => {
     const records = data[key] || {};
     if (!records[targetDate]) return callback(null);
+    pushUndo(key, records, null, "delete"); // 在 splice 之前快照，Ctrl+Z 可恢复这条
     records[targetDate].splice(idx, 1);
     const isEmpty = records[targetDate].length === 0;
     if (isEmpty) delete records[targetDate];
     chrome.storage.local.set({ [key]: records }, () => {
-      showToast(t("toastDeleteSuccess"));
+      showToast(t("toastDeleteSuccess"), undoToastOpts());
       callback(records, targetDate, isEmpty);
     });
   });
@@ -906,7 +1033,7 @@ function loadCustomTags(cb) {
 }
 
 function saveCustomTags() {
-  chrome.storage.local.set({ customMealTags });
+  setWithUndo("customMealTags", customMealTags);
 }
 
 // 评价文本映射（支持半星：0.5~5，共10档）
@@ -1215,7 +1342,7 @@ addMealBtn.addEventListener("click", () => {
       renderEatCalendar();
       updateMealRecords();
       renderEatStats();
-      showToast(t("toastMealAdded"));
+      showToast(t("toastMealAdded"), undoToastOpts());
     });
   });
 });
@@ -1520,7 +1647,7 @@ function showEatEditModal(dateStr, dayRecords) {
         if (tags.length > 0) newRec.tags = tags;
         records[dateStr].push(newRec);
         persistRecords('mealRecords', records, () => {
-          showToast(isToday ? t('toastMealAdded') : "🍽️ " + t('makeUpCheckinSuccess'));
+          showToast(isToday ? t('toastMealAdded') : "🍽️ " + t('makeUpCheckinSuccess'), undoToastOpts());
           renderEatCalendar();
           updateMealRecords();
           chrome.storage.local.get(["mealRecords"], (d) => {
@@ -1738,7 +1865,7 @@ function showEatEditModal(dateStr, dayRecords) {
       const appendTags = Array.from(document.querySelectorAll("#eatAppendTagsGrid .edit-tag-btn.active")).map(b => b.dataset.tag);
       records[dateStr].push({ content, time: recordTime, type, remark, rating: appendRating, fullness: appendFullness, tags: appendTags, timestamp: Date.now(), isBackfill: !isToday });
       persistRecords('mealRecords', records, () => {
-        showToast(isToday ? t('toastMealAdded') : "🍽️ " + t('makeUpCheckinSuccess'));
+        showToast(isToday ? t('toastMealAdded') : "🍽️ " + t('makeUpCheckinSuccess'), undoToastOpts());
         document.getElementById("eatAppendContent").value = "";
         document.getElementById("eatAppendRemark").value = "";
         document.getElementById("eatAppendRating").value = "0";
@@ -1795,7 +1922,7 @@ function saveEatRecord(idx) {
       records[currentEditDate][idx].rating = newRating || undefined;
       records[currentEditDate][idx].fullness = newFullness || undefined;
       persistRecords('mealRecords', records, () => {
-        showToast(t("toastEditSuccess"));
+        showToast(t("toastEditSuccess"), undoToastOpts());
         renderEatCalendar();
         updateMealRecords();
         chrome.storage.local.get(["mealRecords"], (d) => {
@@ -1814,7 +1941,7 @@ function deleteEatRecord(idx, dateStr) {
     const isModal = !dateStr;
 
     _deleteRecordFromStorage("mealRecords", targetDate, idx, (records, targetDate, isEmpty) => {
-      showToast(t("toastDeleteSuccess"));
+      showToast(t("toastDeleteSuccess"), undoToastOpts());
       renderEatCalendar();
       updateMealRecords();
       if (isModal) {
@@ -2188,13 +2315,12 @@ drinkEditConfirm.addEventListener("click", () => {
       }
     }
 
-    chrome.storage.local.set({ drinkRecords: records }, () => {
-      // 保存成功后，同时保存备份
-      chrome.storage.local.set({ drinkRecordsBackup: records }, () => {});
+    persistRecords("drinkRecords", records, () => {
       updateDrinkStats();
       updateBadge();
       renderDrinkCalendar();
-      showToast(diff > 0 ? t('toastDrinkAdded', { n: diff }) : t('toastDrinkRemoved', { n: Math.abs(diff) }));
+      showToast(diff > 0 ? t('toastDrinkAdded', { n: diff }) : t('toastDrinkRemoved', { n: Math.abs(diff) }),
+        { action: t("undoLast"), onAction: undoLast, duration: 3000 });
       closeDrinkCounter();
     });
   });
@@ -2407,7 +2533,7 @@ function showDrinkEditModal(dateStr, dayRecords) {
           records[dateStr].splice(idx, 1);
           if (records[dateStr].length === 0) delete records[dateStr];
           persistRecords('drinkRecords', records, () => {
-            showToast("🗑 " + t('toastDeleteSuccess'));
+            showToast("🗑 " + t('toastDeleteSuccess'), undoToastOpts());
             renderDrinkCalendar();
             updateDrinkUI();
             chrome.storage.local.get(["drinkRecords"], (d) => {
@@ -2431,7 +2557,7 @@ function showDrinkEditModal(dateStr, dayRecords) {
         if (!records[dateStr]) records[dateStr] = [];
         records[dateStr].push({ time: recordTime, remark, timestamp: Date.now(), isBackfill: !isToday });
         persistRecords('drinkRecords', records, () => {
-          showToast(isToday ? "💧 " + t('checkinSuccess') : "💧 " + t('makeUpCheckinSuccess'));
+          showToast(isToday ? "💧 " + t('checkinSuccess') : "💧 " + t('makeUpCheckinSuccess'), undoToastOpts());
           renderDrinkCalendar();
           updateDrinkUI();
           chrome.storage.local.get(["drinkRecords"], (d) => {
@@ -2586,9 +2712,7 @@ drinkBtn.addEventListener("click", () => {
     const records = data.drinkRecords || {};
     if (!records[today]) records[today] = [];
     records[today].push({ time, timestamp: Date.now() });
-    chrome.storage.local.set({ drinkRecords: records }, () => {
-      // 保存成功后，同时保存备份
-      chrome.storage.local.set({ drinkRecordsBackup: records }, () => {});
+    persistRecords("drinkRecords", records, () => {
       updateDrinkStats();
       updateBadge();
     });
@@ -3013,7 +3137,7 @@ function showPoopEditModal(dateStr, dayRecords) {
         if (addBristol > 0) newRec.bristolType = addBristol;
         records[dateStr].push(newRec);
         persistRecords('poopRecords', records, () => {
-          showToast(isToday ? "💩 " + t('checkinSuccess') : "💩 " + t('makeUpCheckinSuccess'));
+          showToast(isToday ? "💩 " + t('checkinSuccess') : "💩 " + t('makeUpCheckinSuccess'), undoToastOpts());
           renderPoopCalendar();
           updatePoopTodayStatus();
           updatePoopStats();
@@ -3165,7 +3289,7 @@ function showPoopEditModal(dateStr, dayRecords) {
         if (addBristol > 0) newRec.bristolType = addBristol;
         records[dateStr].push(newRec);
         persistRecords('poopRecords', records, () => {
-          showToast(isToday ? "💩 " + t('checkinSuccess') : "💩 " + t('makeUpCheckinSuccess'));
+          showToast(isToday ? "💩 " + t('checkinSuccess') : "💩 " + t('makeUpCheckinSuccess'), undoToastOpts());
           renderPoopCalendar();
           updatePoopTodayStatus();
           updatePoopStats();
@@ -3233,7 +3357,7 @@ function savePoopRecord(idx) {
     if (records[currentEditDate] && records[currentEditDate][idx]) {
       records[currentEditDate][idx].remark = newRemark;
       persistRecords('poopRecords', records, () => {
-        showToast(t("toastEditSuccess"));
+        showToast(t("toastEditSuccess"), undoToastOpts());
         renderPoopCalendar();
         updatePoopTodayStatus();
         updatePoopStats();
@@ -3419,7 +3543,7 @@ poopCheckinBtn.addEventListener("click", () => {
       renderPoopCalendar();
       updatePoopTodayStatus();
       updatePoopStats();
-      showToast(t("toastPoopRecorded"));
+      showToast(t("toastPoopRecorded"), undoToastOpts());
     });
   });
 });
@@ -3785,7 +3909,7 @@ function showPeeEditModal(dateStr, dayRecords) {
         if (addPeeColor > 0) newRec.color = addPeeColor;
         records[dateStr].push(newRec);
         persistRecords('peeRecords', records, () => {
-          showToast(isToday ? "💧 " + t('checkinSuccess') : "💧 " + t('makeUpCheckinSuccess'));
+          showToast(isToday ? "💧 " + t('checkinSuccess') : "💧 " + t('makeUpCheckinSuccess'), undoToastOpts());
           renderPeeCalendar();
           updatePeeTodayStatus();
           updatePeeStats();
@@ -3927,7 +4051,7 @@ function showPeeEditModal(dateStr, dayRecords) {
         if (addColor > 0) newRec.color = addColor;
         records[dateStr].push(newRec);
         persistRecords('peeRecords', records, () => {
-          showToast(isToday ? "💧 " + t('checkinSuccess') : "💧 " + t('makeUpCheckinSuccess'));
+          showToast(isToday ? "💧 " + t('checkinSuccess') : "💧 " + t('makeUpCheckinSuccess'), undoToastOpts());
           renderPeeCalendar();
           updatePeeTodayStatus();
           updatePeeStats();
@@ -3987,7 +4111,7 @@ function savePeeRecord(idx) {
     if (records[currentEditDate] && records[currentEditDate][idx]) {
       records[currentEditDate][idx].remark = newRemark;
       persistRecords('peeRecords', records, () => {
-        showToast(t("toastEditSuccess"));
+        showToast(t("toastEditSuccess"), undoToastOpts());
         renderPeeCalendar();
         updatePeeTodayStatus();
         updatePeeStats();
@@ -4183,7 +4307,7 @@ peeCheckinBtn.addEventListener("click", () => {
       renderPeeCalendar();
       updatePeeTodayStatus();
       updatePeeStats();
-      showToast(t("toastPeeRecorded"));
+      showToast(t("toastPeeRecorded"), undoToastOpts());
       clearPeeAmount();
       clearPeeColor();
     });
@@ -4486,7 +4610,7 @@ editModalBody.addEventListener("click", (e) => {
         records[currentEditDate][idx].tags = newTags && newTags.length > 0 ? newTags : undefined;
         if (newTime) records[currentEditDate][idx].time = newTime;
         persistRecords('mealRecords', records, () => {
-          showToast(t("toastEditSuccess"));
+          showToast(t("toastEditSuccess"), undoToastOpts());
           renderEatCalendar();
           updateMealRecords();
           chrome.storage.local.get(["mealRecords"], (d) => {
@@ -4526,7 +4650,7 @@ editModalBody.addEventListener("click", (e) => {
         if (newTime) records[currentEditDate][idx].time = newTime;
         records[currentEditDate][idx].remark = newRemark;
         persistRecords('poopRecords', records, () => {
-          showToast(t("toastEditSuccess"));
+          showToast(t("toastEditSuccess"), undoToastOpts());
           renderPoopCalendar();
           updatePoopTodayStatus();
           updatePoopStats();
@@ -4567,7 +4691,7 @@ editModalBody.addEventListener("click", (e) => {
         if (newTime) records[currentEditDate][idx].time = newTime;
         records[currentEditDate][idx].remark = newRemark;
         persistRecords('peeRecords', records, () => {
-          showToast(t("toastEditSuccess"));
+          showToast(t("toastEditSuccess"), undoToastOpts());
           renderPeeCalendar();
           updatePeeTodayStatus();
           updatePeeStats();
@@ -5105,6 +5229,7 @@ function saveCustomTheme() {
   const label = String(anchors.name || "").trim() || t("customThemeDefaultName");
   const id = editingThemeId || (CUSTOM_THEME_PREFIX + Date.now().toString(36));
   const prev = customThemes[id];
+  const themesSnapshot = JSON.parse(JSON.stringify(customThemes)); // 保存前快照（Ctrl+Z 用）
   customThemes[id] = {
     custom: true,
     label,
@@ -5115,6 +5240,7 @@ function saveCustomTheme() {
     dataTheme: built.dataTheme,
     createdAt: (prev && prev.createdAt) || Date.now()
   };
+  pushUndo("customThemes", themesSnapshot, customThemes, editingThemeId ? "edit" : "add");
   chrome.storage.local.set(
     { customThemes, badgeColorCache: { theme: id, color: built.vars["--badge"] } },
     () => {
@@ -5125,7 +5251,7 @@ function saveCustomTheme() {
     applyTheme(id);
     renderCustomOptions();
     chrome.storage.local.set({ selectedTheme: id, selectedCustomTheme: id }, () => {
-      showToast(t("customThemeSaved"));
+      showToast(t("customThemeSaved"), undoToastOpts());
       updateBadge();
     });
   });
@@ -5133,6 +5259,7 @@ function saveCustomTheme() {
 
 function deleteCustomTheme(themeId) {
   showConfirm(t("customThemeDeleteConfirm"), () => {
+    pushUndo("customThemes", customThemes, null, "delete"); // 删除前快照
     delete customThemes[themeId];
     if (selectedCustomThemeId === themeId) {
       selectedCustomThemeId = null;
@@ -5149,7 +5276,7 @@ function deleteCustomTheme(themeId) {
             renderCustomOptions();
             renderThemeOptions();
             updateBadge();
-            showToast(t("customThemeDeleted"));
+            showToast(t("customThemeDeleted"), undoToastOpts());
           }
         );
         return;
@@ -5157,7 +5284,7 @@ function deleteCustomTheme(themeId) {
       renderCustomOptions();
       renderThemeOptions();
       updateBadge();
-      showToast(t("customThemeDeleted"));
+      showToast(t("customThemeDeleted"), undoToastOpts());
     });
   });
 }
@@ -6148,8 +6275,9 @@ function loadReminders(cb) {
 }
 
 function saveReminders() {
-  chrome.storage.local.set({ customReminders });
-  chrome.runtime.sendMessage({ type: "REFRESH_REMINDERS" }).catch(() => {});
+  setWithUndo("customReminders", customReminders, () => {
+    chrome.runtime.sendMessage({ type: "REFRESH_REMINDERS" }).catch(() => {});
+  });
 }
 
 function renderReminderList() {
@@ -6244,7 +6372,7 @@ function saveReminder() {
       customReminders[idx].times = times;
       customReminders[idx].enabled = enabled;
     }
-    showToast(t("reminderUpdated"));
+    showToast(t("reminderUpdated"), undoToastOpts());
   } else {
     customReminders.push({
       id: "rem_" + Date.now(),
@@ -6254,7 +6382,7 @@ function saveReminder() {
       enabled,
       lastTriggered: {}
     });
-    showToast(t("reminderAdded"));
+    showToast(t("reminderAdded"), undoToastOpts());
   }
 
   saveReminders();
@@ -6287,7 +6415,7 @@ document.getElementById("reminderList")?.addEventListener("click", (e) => {
       customReminders = customReminders.filter(r => r.id !== delBtn.dataset.id);
       saveReminders();
       renderReminderList();
-      showToast(t("reminderDeleted"));
+      showToast(t("reminderDeleted"), undoToastOpts());
     });
   }
 });
@@ -6404,8 +6532,8 @@ function loadPeriodCycles(callback) {
         }
         if (!c.days) c.days = {};
       });
-      // 保存迁移后的数据
-      persistRecords('periodCycles', periodCycles);
+      // 保存迁移后的数据（迁移不进撤销栈）
+      persistRecords('periodCycles', periodCycles, null, { skipUndo: true });
       if (callback) callback();
     } else if (data.periodRecords) {
       migratePeriodData(data.periodRecords, (cycles) => {
@@ -6417,7 +6545,7 @@ function loadPeriodCycles(callback) {
         persistRecords('periodCycles', periodCycles, () => {
           chrome.storage.local.remove(["periodRecords"]);
           if (callback) callback();
-        });
+        }, { skipUndo: true });
       });
     } else {
       periodCycles = [];
@@ -6696,7 +6824,7 @@ function renderPeriodCalendar() {
             if (idx !== -1) {
               periodCycles.splice(idx, 1);
               savePeriodCycles();
-              showToast(t("periodCycleCleared") || "该周期记录已清除");
+              showToast(t("periodCycleCleared") || "该周期记录已清除", undoToastOpts());
               // 如果当前选中的日期在被删除的cycle中，清空选中状态
               if (selectedPeriodDate) {
                 const range = getDatesInRange(targetCycle.startDate, targetCycle.endDate);
@@ -7577,7 +7705,7 @@ function renderPeriodCycleTable() {
           periodCycles.splice(idx, 1);
           savePeriodCycles();
           updatePeriodToggleBtn();
-          showToast(t("periodDeleted") || "记录已删除");
+          showToast(t("periodDeleted") || "记录已删除", undoToastOpts());
         }
       });
     });
@@ -7757,7 +7885,7 @@ function initPeriodTracker() {
           savePeriodCycles();
           updatePeriodToggleBtn();
           selectPeriodDate(startDate);
-          showToast(t("toastPeriodRecorded"));
+          showToast(t("toastPeriodRecorded"), undoToastOpts());
           clearPeriodUnsaved();
         }
       } else {
@@ -7799,7 +7927,7 @@ function initPeriodTracker() {
       savePeriodCycles();
       clearPeriodUnsaved();
       renderPeriodCalendar(); // 重新渲染日历以显示心情 emoji
-      showToast(t("periodDaySaved") || "该天记录已保存");
+      showToast(t("periodDaySaved") || "该天记录已保存", undoToastOpts());
     });
   }
 }
@@ -7808,15 +7936,24 @@ initPeriodTracker();
 
 // ============ 数据可靠性：主数据 + 备份自愈 ============
 // 写入主数据的同时写一份备份；主数据缺失时从备份恢复。
-function persistRecords(key, data, cb) {
-  chrome.storage.local.set({ [key]: data }, () => {
-    if (chrome.runtime.lastError) {
-      console.error("[persist] 保存失败", key, chrome.runtime.lastError.message);
-    } else {
-      const bk = key + "Backup";
-      chrome.storage.local.set({ [bk]: data });
-    }
-    if (typeof cb === "function") cb();
+function persistRecords(key, data, cb, opts) {
+  const write = () => {
+    chrome.storage.local.set({ [key]: data }, () => {
+      if (chrome.runtime.lastError) {
+        console.error("[persist] 保存失败", key, chrome.runtime.lastError.message);
+      } else {
+        const bk = key + "Backup";
+        chrome.storage.local.set({ [bk]: data });
+      }
+      if (typeof cb === "function") cb();
+    });
+  };
+  // 数据迁移等内部写入不该进撤销栈
+  if (opts && opts.skipUndo) return write();
+  // 写之前读一次旧值压入撤销栈（Ctrl+Z 能回退到这次写入之前）
+  chrome.storage.local.get([key], (cur) => {
+    pushUndo(key, cur ? cur[key] : undefined, data);
+    write();
   });
 }
 
