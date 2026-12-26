@@ -1423,7 +1423,6 @@ function renderEatCalendar() {
     cell.textContent = day;
     cell.className = "day-cell";
     cell.dataset.date = dateStr;
-    cell.tabIndex = 0;
     if (dateStr === today) cell.classList.add("today");
     // 饮食页不显示经期标记
     eatCalendarDays.appendChild(cell);
@@ -1450,7 +1449,6 @@ function renderEatCalendar() {
       }
       cell.addEventListener("mouseenter", (e) => showEatTooltip(e, dateStr));
       cell.addEventListener("mouseleave", hideEatTooltip);
-      bindCalendarKeyboardTooltip(cell, showEatTooltip, hideEatTooltip, dateStr);
       cell.addEventListener("click", () => {
         hideEatTooltip();
         showEatEditModal(dateStr, records[dateStr] || []);
@@ -2471,7 +2469,6 @@ function renderDrinkCalendar() {
     cell.textContent = day;
     cell.className = "day-cell";
     cell.dataset.date = dateStr;
-    cell.tabIndex = 0;
     if (dateStr === today) cell.classList.add("today");
     drinkCalendarDays.appendChild(cell);
   }
@@ -2508,7 +2505,6 @@ function renderDrinkCalendar() {
 
       cell.addEventListener("mouseenter", (e) => showDrinkTooltip(e, dateStr, dayRecords));
       cell.addEventListener("mouseleave", hideDrinkTooltip);
-      bindCalendarKeyboardTooltip(cell, (ev, d) => showDrinkTooltip(ev, d, dayRecords), hideDrinkTooltip, dateStr);
       cell.addEventListener("click", () => showDrinkEditModal(dateStr, dayRecords));
     }
   });
@@ -3010,7 +3006,6 @@ function renderPoopCalendar() {
     cell.textContent = day;
     cell.className = "day-cell";
     cell.dataset.date = dateStr;
-    cell.tabIndex = 0;
     if (dateStr === today) cell.classList.add("today");
     poopCalendarDays.appendChild(cell);
   }
@@ -3036,7 +3031,6 @@ function renderPoopCalendar() {
       }
       cell.addEventListener("mouseenter", (e) => showPoopTooltip(e, dateStr));
       cell.addEventListener("mouseleave", hidePoopTooltip);
-      bindCalendarKeyboardTooltip(cell, showPoopTooltip, hidePoopTooltip, dateStr);
       cell.addEventListener("click", () => {
         hidePoopTooltip();
         showPoopEditModal(dateStr, records[dateStr] || []);
@@ -3530,20 +3524,6 @@ let activeTooltipDate = null;   // 当前tooltip对应的日期
 let activeTooltipType = null;   // "eat" | "drink" | "poop" | "pee"
 const tooltipEl = document.getElementById("tooltip");
 
-// 键盘焦点复用 hover 的 tooltip；Esc 关闭
-function bindCalendarKeyboardTooltip(cell, showFn, hideFn, dateStr) {
-  cell.addEventListener("focus", () => showFn({ target: cell }, dateStr));
-  cell.addEventListener("blur", hideFn);
-}
-document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !tooltipEl || !tooltipEl.classList.contains("show")) return;
-  clearTimeout(eatTooltipTimeout);
-  clearTimeout(drinkTooltipTimeout);
-  clearTimeout(poopTooltipTimeout);
-  clearTimeout(peeTooltipTimeout);
-  clearTimeout(tooltipHideTimeout);
-  tooltipEl.classList.remove("show");
-});
 tooltipEl.addEventListener("mouseenter", () => {
   clearTimeout(tooltipHideTimeout);
   clearTimeout(eatTooltipTimeout);
@@ -3576,8 +3556,6 @@ tooltipEl.addEventListener("click", () => {
 });
 
 function positionTooltip(e) {
-  // 从另一个格子移开时的 hide 延时可能晚于新格子的 show，先取消，避免 tooltip 闪没
-  clearTimeout(tooltipHideTimeout);
   const rect = e.target.getBoundingClientRect();
   let left = rect.right + 10;
   let top = rect.top - 10;
@@ -3858,7 +3836,6 @@ function renderPeeCalendar() {
     cell.textContent = day;
     cell.className = "day-cell";
     cell.dataset.date = dateStr;
-    cell.tabIndex = 0;
     if (dateStr === today) cell.classList.add("today");
     peeCalendarDays.appendChild(cell);
   }
@@ -3874,7 +3851,6 @@ function renderPeeCalendar() {
       if (records[dateStr]) cell.classList.add("has-pee");
       cell.addEventListener("mouseenter", (e) => showPeeTooltip(e, dateStr));
       cell.addEventListener("mouseleave", hidePeeTooltip);
-      bindCalendarKeyboardTooltip(cell, showPeeTooltip, hidePeeTooltip, dateStr);
       cell.addEventListener("click", () => {
         hidePeeTooltip();
         showPeeEditModal(dateStr, records[dateStr] || []);
