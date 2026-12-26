@@ -4081,6 +4081,17 @@
         transition: all 0.2s;
       }
       .sidebar-close-btn:hover { background: rgba(12,42,77,0.15); color: var(--text); }
+      /* 侧边栏分组折叠 */
+      .sidebar-group.collapsed { display: none; }
+      .sidebar-group-toggle {
+        display: flex; align-items: center; justify-content: space-between;
+        flex: 1; min-width: 0; padding: 0; border: none; background: none;
+        color: inherit; cursor: pointer; text-align: left;
+      }
+      .sidebar-group-chevron { flex-shrink: 0; margin-left: 8px; transition: transform 0.2s ease; }
+      .sidebar-group-toggle[aria-expanded="false"] .sidebar-group-chevron { transform: rotate(-90deg); }
+      .backup-import-btns { flex-direction: column; align-items: stretch; }
+      .backup-import-btns .inline-confirm-btn { width: 100%; }
       .sidebar-item {
         display: flex;
         align-items: center;
@@ -6654,6 +6665,15 @@
         <div class="drink-stats-row" id="drinkStatsRow"></div>
       </div>
 
+      <!-- 今日已喝时间线（与排便/排尿列表一致） -->
+      <div class="drink-today-section" id="drinkTodaySection" style="display:none;margin-top:10px;">
+        <div class="drink-today-header" id="drinkTodayHeader" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;cursor:pointer;">
+          <span class="drink-today-title" data-i18n="todayDrinks" style="font-size:12px;font-weight:600;color:var(--text);">今日已喝</span>
+          <span class="drink-today-count" id="drinkTodayCount" style="font-size:11px;color:var(--muted);"></span>
+        </div>
+        <div class="today-records-list" id="drinkTodayList"></div>
+      </div>
+
       <div class="calendar-grid">
         <div class="calendar-weekdays">
           <div class="weekday drink-wd" data-i18n="wdSun">日</div>
@@ -7002,9 +7022,13 @@
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
     <div class="sidebar-panel" id="sidebarPanel">
       <div class="sidebar-header">
-        <span class="sidebar-title" data-i18n="funcSettings">功能设置</span>
+        <button type="button" class="sidebar-group-toggle" data-group="groupModules" aria-expanded="true">
+          <span class="sidebar-title" data-i18n="funcSettings">功能设置</span>
+          <svg class="sidebar-group-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
         <button class="sidebar-close-btn" id="sidebarCloseBtn">×</button>
       </div>
+      <div class="sidebar-group" id="groupModules">
       <div class="sidebar-item">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon eat-icon">🍽️</div>
@@ -7055,12 +7079,17 @@
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
       </div>
+      </div>
 
       <!-- 时间显示：按模块独立控制打卡时刻 -->
       <div class="theme-divider"></div>
       <div class="sidebar-header" style="margin-top:4px;margin-bottom:12px;padding-bottom:10px;">
-        <span class="sidebar-title" data-i18n="timeDisplay">🕒 时间显示</span>
+        <button type="button" class="sidebar-group-toggle" data-group="groupTimeDisplay" aria-expanded="true">
+          <span class="sidebar-title" data-i18n="timeDisplay">🕒 时间显示</span>
+          <svg class="sidebar-group-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
       </div>
+      <div class="sidebar-group" id="groupTimeDisplay">
       <div class="sidebar-item">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon eat-icon">🍽️</div>
@@ -7100,6 +7129,7 @@
           <input type="checkbox" id="sbTimePee" checked />
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
+      </div>
       </div>
 
       <!-- 提醒管理 -->
@@ -7819,6 +7849,19 @@
       <div class="inline-confirm-btns">
         <button class="inline-confirm-btn cancel" id="inlineConfirmCancel" data-i18n="cancel">取消</button>
         <button class="inline-confirm-btn confirm" id="inlineConfirmOk" data-i18n="confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 备份导入方式选择 -->
+  <div class="inline-confirm-overlay" id="backupImportModal">
+    <div class="inline-confirm-box">
+      <div class="inline-confirm-title" id="backupImportTitle" data-i18n="backupImportModeTitle">选择导入方式</div>
+      <div class="inline-confirm-msg" id="backupImportMsg"></div>
+      <div class="inline-confirm-btns backup-import-btns">
+        <button class="inline-confirm-btn confirm" id="backupImportDataOnly" data-i18n="backupImportDataOnly">只恢复记录（保留当前设置）</button>
+        <button class="inline-confirm-btn cancel" id="backupImportAll" data-i18n="backupImportAll">全部恢复（含主题和设置）</button>
+        <button class="inline-confirm-btn cancel" id="backupImportCancel" data-i18n="cancel">取消</button>
       </div>
     </div>
   </div>

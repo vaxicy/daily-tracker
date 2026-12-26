@@ -61,6 +61,21 @@ function inferUndoOp(before, after) {
   return "edit";
 }
 
+// 撤销栈存 chrome.storage.session：popup 关闭/重开后仍可 Ctrl+Z，关浏览器即清
+function saveUndoStack() {
+  if (!chrome.storage || !chrome.storage.session) return;
+  try { chrome.storage.session.set({ undoStackSnapshot: undoStack.slice(-UNDO_DEPTH) }); } catch (e) {}
+}
+function loadUndoStack() {
+  if (!chrome.storage || !chrome.storage.session) return;
+  chrome.storage.session.get(["undoStackSnapshot"], (data) => {
+    const arr = data && data.undoStackSnapshot;
+    if (!Array.isArray(arr)) return;
+    undoStack.length = 0;
+    arr.slice(-UNDO_DEPTH).forEach(item => undoStack.push(item));
+  });
+}
+
 function pushUndo(key, before, after, op) {
   let snapshot = before;
   if (before && typeof before === "object") {
@@ -68,6 +83,7 @@ function pushUndo(key, before, after, op) {
   }
   undoStack.push({ key, before: snapshot, op: op || inferUndoOp(before, after), ts: Date.now() });
   if (undoStack.length > UNDO_DEPTH) undoStack.shift();
+  saveUndoStack();
 }
 
 // 通用写入：先读旧值入栈，再写（内存里已被改过的场景也能拿到真正的旧值）
@@ -81,9 +97,9 @@ function setWithUndo(key, value, cb) {
   });
 }
 
-// 给「已删除 / 已修改」这类 toast 挂一个撤销按钮（3 秒内可点）
+// 给「已删除 / 已修改」这类 toast 挂一个撤销按钮（5 秒内可点）
 function undoToastOpts() {
-  return { action: t("undoLast"), onAction: undoLast, duration: 3000 };
+  return { action: t("undoLast"), onAction: undoLast, duration: 5000 };
 }
 
 function undoToastText(op) {
@@ -99,7 +115,7 @@ function refreshAfterUndo(key) {
     try { fn(arg); } catch (e) { console.warn("[undo] 刷新失败", key, e); }
   };
   if (key === "mealRecords") { run(updateMealRecords); run(renderEatCalendar); run(renderEatStats); }
-  else if (key === "drinkRecords") { run(updateDrinkUI); run(updateDrinkStats); run(renderDrinkCalendar); run(updateDrinkCounterDisplay); }
+  else if (key === "drinkRecords") { run(updateDrinkUI); run(updateDrinkStats); run(renderDrinkCalendar); run(updateDrinkCounterDisplay); run(updateDrinkTodayList); }
   else if (key === "poopRecords") { run(renderPoopCalendar); run(updatePoopTodayStatus); run(updatePoopStats); }
   else if (key === "peeRecords") { run(renderPeeCalendar); run(updatePeeTodayStatus); run(updatePeeStats); }
   else if (key === "periodCycles") { run(renderPeriodCalendar); run(updatePeriodStats); run(updatePeriodToggleBtn); run(renderPeriodBarChart); run(renderPeriodCycleTable); }
@@ -113,6 +129,7 @@ let undoing = false; // 防连击：上一笔还在写 storage 时忽略新的 C
 function undoLast() {
   if (undoing) return;
   const item = undoStack.pop();
+  saveUndoStack();
   if (!item) { showToast(t("undoNothing")); return; }
   undoing = true;
   // 编辑弹窗开着时先关掉：否则表单里是"改完的值"，再点保存会把撤销结果盖回去
@@ -124,7 +141,7 @@ function undoLast() {
     undoing = false;
     refreshAfterUndo(item.key);
     try { chrome.runtime.sendMessage({ type: "REFRESH_REMINDERS" }).catch(() => {}); } catch (e) {}
-    showToast(undoToastText(item.op), { action: t("undoLast"), onAction: undoLast, duration: 3000 });
+    showToast(undoToastText(item.op), { action: t("undoLast"), onAction: undoLast, duration: 5000 });
   };
   if (item.before === undefined || item.before === null) {
     chrome.storage.local.remove([item.key, item.key + "Backup"], done);
@@ -1406,6 +1423,7 @@ function renderEatCalendar() {
     cell.textContent = day;
     cell.className = "day-cell";
     cell.dataset.date = dateStr;
+    cell.tabIndex = 0;
     if (dateStr === today) cell.classList.add("today");
     // 饮食页不显示经期标记
     eatCalendarDays.appendChild(cell);
@@ -1432,6 +1450,7 @@ function renderEatCalendar() {
       }
       cell.addEventListener("mouseenter", (e) => showEatTooltip(e, dateStr));
       cell.addEventListener("mouseleave", hideEatTooltip);
+      bindCalendarKeyboardTooltip(cell, showEatTooltip, hideEatTooltip, dateStr);
       cell.addEventListener("click", () => {
         hideEatTooltip();
         showEatEditModal(dateStr, records[dateStr] || []);
@@ -1464,6 +1483,10 @@ function showEatEditModal(dateStr, dayRecords) {
     const now = new Date();
     const defaultTimeStr = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
     
+    // 补打卡初始时间：今天用当前时刻，补旧日期用该餐次的默认时间
+    const initialMealType = getCurrentMealTypeByTime();
+    const initialAddTime = isToday ? defaultTimeStr : (mealDefaultTimes[initialMealType] || defaultTimeStr);
+
     editModalBody.innerHTML = `
       <div class="edit-empty" style="margin-bottom: 12px;">${t('noMeal')}</div>
       <div class="edit-add-new-section" style="margin-top:0;">
@@ -1471,12 +1494,12 @@ function showEatEditModal(dateStr, dayRecords) {
       <!-- 餐次+时间一行 -->
       <div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
         <select class="edit-type-select" id="eatAddType" style="flex:1;min-width:0;padding:6px 10px;">
-          <option value="breakfast">${t('breakfast')}</option>
-          <option value="lunch">${t('lunch')}</option>
-          <option value="dinner">${t('dinner')}</option>
-          <option value="snack">${t('snack')}</option>
+          <option value="breakfast" ${initialMealType === 'breakfast' ? 'selected' : ''}>${t('breakfast')}</option>
+          <option value="lunch" ${initialMealType === 'lunch' ? 'selected' : ''}>${t('lunch')}</option>
+          <option value="dinner" ${initialMealType === 'dinner' ? 'selected' : ''}>${t('dinner')}</option>
+          <option value="snack" ${initialMealType === 'snack' ? 'selected' : ''}>${t('snack')}</option>
         </select>
-        ${isTimeShown("eat") ? `<input type="time" class="edit-input" id="eatAddTime" value="${defaultTimeStr}" style="width:110px;font-size:12px;padding:6px 8px;" />` : ""}
+        ${isTimeShown("eat") ? `<input type="time" class="edit-input" id="eatAddTime" value="${initialAddTime}" style="width:110px;font-size:12px;padding:6px 8px;" />` : ""}
       </div>
       <!-- 内容+备注 -->
       <div class="edit-input-row">
@@ -1516,6 +1539,18 @@ function showEatEditModal(dateStr, dayRecords) {
       </div>
     `;
     upgradeSelects(editModalBody); // 补打卡表单里的餐次下拉换成自定义样式
+    // 切换餐次时带出对应默认时间；用户手动改过时间则不再自动覆盖
+    const eatMakeupTypeEl = document.getElementById("eatAddType");
+    const eatMakeupTimeEl = document.getElementById("eatAddTime");
+    if (eatMakeupTimeEl) {
+      eatMakeupTimeEl.addEventListener("input", () => { eatMakeupTimeEl.dataset.manual = "1"; });
+    }
+    if (eatMakeupTypeEl && eatMakeupTimeEl) {
+      eatMakeupTypeEl.addEventListener("change", () => {
+        if (eatMakeupTimeEl.dataset.manual === "1") return;
+        eatMakeupTimeEl.value = mealDefaultTimes[eatMakeupTypeEl.value] || defaultTimeStr;
+      });
+    }
 
     // 评价星级交互（5颗星，支持半星）
     const addRatingStars = document.querySelectorAll("#eatAddRating .star");
@@ -2178,6 +2213,36 @@ function updateDrinkUI() {
   renderDrinkCalendar();
 }
 
+// 喝水页「今日已喝」时间线：与排便/排尿列表一致，受时间显示开关控制
+function renderDrinkTodayList(records) {
+  const section = document.getElementById("drinkTodaySection");
+  const list = document.getElementById("drinkTodayList");
+  if (!section || !list) return;
+  const todayRecs = (records || {})[getToday()] || [];
+  if (!todayRecs.length) { section.style.display = "none"; return; }
+  section.style.display = "block";
+  const countEl = document.getElementById("drinkTodayCount");
+  if (countEl) countEl.textContent = todayRecs.length + t("times");
+  const showTime = isTimeShown("drink");
+  list.innerHTML = todayRecs.map((rec, i) => {
+    const num = currentLang === "zh" ? toChineseNum(i + 1) : (i + 1);
+    const label = showTime ? (rec.time || "") : recordLabelWithoutTime("drink", { num });
+    return `
+      <div class="record-item" data-index="${i}">
+        <span class="record-time">${label}</span>
+        ${rec.remark ? `<span class="record-remark">${rec.remark}</span>` : ""}
+      </div>`;
+  }).join("");
+}
+function updateDrinkTodayList() {
+  chrome.storage.local.get(["drinkRecords"], (data) => renderDrinkTodayList(data.drinkRecords || {}));
+}
+document.getElementById("drinkTodayHeader")?.addEventListener("click", () => {
+  chrome.storage.local.get(["drinkRecords"], (data) => {
+    showDrinkEditModal(getToday(), (data.drinkRecords || {})[getToday()] || []);
+  });
+});
+
 function updateDrinkStats() {
   // 先从 storage 读取数据，如果主数据丢失，尝试从备份恢复
   chrome.storage.local.get(["drinkRecords", "drinkRecordsBackup"], (data) => {
@@ -2224,6 +2289,8 @@ function updateDrinkStats() {
       `<div class="drink-stat-item"><div class="drink-stat-label">${t("today")}</div><div class="drink-stat-val editable" id="drinkTodayCount" data-tooltip="adjustDrink">${todayCount}</div></div>` +
       `<div class="drink-stat-item"><div class="drink-stat-label">${t("week")}</div><div class="drink-stat-val">${weekCount}</div></div>` +
       `<div class="drink-stat-item"><div class="drink-stat-label">${t("month")}</div><div class="drink-stat-val">${monthCount}</div></div>`;
+
+    renderDrinkTodayList(records);
 
     // 绑定今日数字点击事件
     const todayEl = document.getElementById("drinkTodayCount");
@@ -2404,6 +2471,7 @@ function renderDrinkCalendar() {
     cell.textContent = day;
     cell.className = "day-cell";
     cell.dataset.date = dateStr;
+    cell.tabIndex = 0;
     if (dateStr === today) cell.classList.add("today");
     drinkCalendarDays.appendChild(cell);
   }
@@ -2440,6 +2508,7 @@ function renderDrinkCalendar() {
 
       cell.addEventListener("mouseenter", (e) => showDrinkTooltip(e, dateStr, dayRecords));
       cell.addEventListener("mouseleave", hideDrinkTooltip);
+      bindCalendarKeyboardTooltip(cell, (ev, d) => showDrinkTooltip(ev, d, dayRecords), hideDrinkTooltip, dateStr);
       cell.addEventListener("click", () => showDrinkEditModal(dateStr, dayRecords));
     }
   });
@@ -2941,6 +3010,7 @@ function renderPoopCalendar() {
     cell.textContent = day;
     cell.className = "day-cell";
     cell.dataset.date = dateStr;
+    cell.tabIndex = 0;
     if (dateStr === today) cell.classList.add("today");
     poopCalendarDays.appendChild(cell);
   }
@@ -2966,6 +3036,7 @@ function renderPoopCalendar() {
       }
       cell.addEventListener("mouseenter", (e) => showPoopTooltip(e, dateStr));
       cell.addEventListener("mouseleave", hidePoopTooltip);
+      bindCalendarKeyboardTooltip(cell, showPoopTooltip, hidePoopTooltip, dateStr);
       cell.addEventListener("click", () => {
         hidePoopTooltip();
         showPoopEditModal(dateStr, records[dateStr] || []);
@@ -3458,6 +3529,21 @@ let tooltipHideTimeout = null;
 let activeTooltipDate = null;   // 当前tooltip对应的日期
 let activeTooltipType = null;   // "eat" | "drink" | "poop" | "pee"
 const tooltipEl = document.getElementById("tooltip");
+
+// 键盘焦点复用 hover 的 tooltip；Esc 关闭
+function bindCalendarKeyboardTooltip(cell, showFn, hideFn, dateStr) {
+  cell.addEventListener("focus", () => showFn({ target: cell }, dateStr));
+  cell.addEventListener("blur", hideFn);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !tooltipEl || !tooltipEl.classList.contains("show")) return;
+  clearTimeout(eatTooltipTimeout);
+  clearTimeout(drinkTooltipTimeout);
+  clearTimeout(poopTooltipTimeout);
+  clearTimeout(peeTooltipTimeout);
+  clearTimeout(tooltipHideTimeout);
+  tooltipEl.classList.remove("show");
+});
 tooltipEl.addEventListener("mouseenter", () => {
   clearTimeout(tooltipHideTimeout);
   clearTimeout(eatTooltipTimeout);
@@ -3490,6 +3576,8 @@ tooltipEl.addEventListener("click", () => {
 });
 
 function positionTooltip(e) {
+  // 从另一个格子移开时的 hide 延时可能晚于新格子的 show，先取消，避免 tooltip 闪没
+  clearTimeout(tooltipHideTimeout);
   const rect = e.target.getBoundingClientRect();
   let left = rect.right + 10;
   let top = rect.top - 10;
@@ -3770,6 +3858,7 @@ function renderPeeCalendar() {
     cell.textContent = day;
     cell.className = "day-cell";
     cell.dataset.date = dateStr;
+    cell.tabIndex = 0;
     if (dateStr === today) cell.classList.add("today");
     peeCalendarDays.appendChild(cell);
   }
@@ -3785,6 +3874,7 @@ function renderPeeCalendar() {
       if (records[dateStr]) cell.classList.add("has-pee");
       cell.addEventListener("mouseenter", (e) => showPeeTooltip(e, dateStr));
       cell.addEventListener("mouseleave", hidePeeTooltip);
+      bindCalendarKeyboardTooltip(cell, showPeeTooltip, hidePeeTooltip, dateStr);
       cell.addEventListener("click", () => {
         hidePeeTooltip();
         showPeeEditModal(dateStr, records[dateStr] || []);
@@ -5946,6 +6036,7 @@ function refreshTimeDisplayViews() {
   updateMealRecords();
   updatePoopTodayStatus();
   updatePeeTodayStatus();
+  updateDrinkTodayList();
 }
 
 // 功能模块映射
@@ -5974,6 +6065,35 @@ function applyModuleVisibility() {
     );
     if (visibleTab) switchTab(visibleTab);
   }
+}
+
+// 侧边栏分组折叠（功能设置 / 时间显示），状态持久化
+let sidebarGroupsCollapsed = {};
+function applySidebarGroups() {
+  document.querySelectorAll(".sidebar-group-toggle").forEach(btn => {
+    const group = document.getElementById(btn.dataset.group);
+    const collapsed = !!sidebarGroupsCollapsed[btn.dataset.group];
+    if (group) group.classList.toggle("collapsed", collapsed);
+    btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  });
+}
+function initSidebarGroups() {
+  if (chrome.storage && chrome.storage.local) {
+    chrome.storage.local.get(["sidebarGroupsCollapsed"], (data) => {
+      sidebarGroupsCollapsed = data.sidebarGroupsCollapsed || {};
+      applySidebarGroups();
+    });
+  }
+  document.querySelectorAll(".sidebar-group-toggle").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.group;
+      sidebarGroupsCollapsed[key] = !sidebarGroupsCollapsed[key];
+      applySidebarGroups();
+      if (chrome.storage && chrome.storage.local) {
+        chrome.storage.local.set({ sidebarGroupsCollapsed });
+      }
+    });
+  });
 }
 
 // 加载保存的状态
@@ -6102,6 +6222,8 @@ updateDrinkStats();
 updateBadge();
 loadModuleStates();
 loadTimeDisplayStates();
+loadUndoStack();
+initSidebarGroups();
 
 // 自定义标签弹窗事件
 document.getElementById("tagModalClose")?.addEventListener("click", closeTagModal);
@@ -8003,19 +8125,32 @@ function persistRecords(key, data, cb, opts) {
   });
 }
 
-// 启动时若主数据完全缺失（键不存在）但有非空备份，则恢复。
+// 启动时若主数据缺失或为空，但有非空备份，则恢复（主数据为空时需用户确认，避免反复弹窗）
+const restorePromptedThisSession = {};
+const BACKUP_MODULE_NAMES = {
+  mealRecords: "eatModule", drinkRecords: "drinkModule",
+  poopRecords: "poopModule", peeRecords: "peeModule", periodCycles: "periodModule"
+};
 function restoreAllBackups(cb) {
   const keys = ["mealRecords", "poopRecords", "peeRecords", "periodCycles"];
   const allKeys = keys.concat(keys.map(k => k + "Backup"));
   chrome.storage.local.get(allKeys, (data) => {
     keys.forEach(k => {
-      if (!data.hasOwnProperty(k)) {
-        const bk = data[k + "Backup"];
-        if (bk && (Array.isArray(bk) ? bk.length : Object.keys(bk).length) > 0) {
+      const bk = data[k + "Backup"];
+      const bkCount = bk ? (Array.isArray(bk) ? bk.length : Object.keys(bk).length) : 0;
+      if (!bkCount) return;
+      const main = data[k];
+      const mainCount = main == null ? -1 : (Array.isArray(main) ? main.length : Object.keys(main).length);
+      if (mainCount === -1) {
+        chrome.storage.local.set({ [k]: bk }, () => console.warn("[backup] 已从备份恢复", k));
+      } else if (mainCount === 0 && !restorePromptedThisSession[k]) {
+        restorePromptedThisSession[k] = true;
+        showConfirm(t("backupRestoreEmptyConfirm", { name: t(BACKUP_MODULE_NAMES[k] || k) }), () => {
           chrome.storage.local.set({ [k]: bk }, () => {
-            console.warn("[backup] 已从备份恢复", k);
+            console.warn("[backup] 用户确认后从备份恢复", k);
+            location.reload();
           });
-        }
+        });
       }
     });
     if (typeof cb === "function") cb();
@@ -8041,6 +8176,17 @@ function exportBackup() {
   });
 }
 
+const BACKUP_RECORD_KEYS = ["mealRecords", "drinkRecords", "poopRecords", "peeRecords", "periodCycles"];
+function applyBackupData(payload, cb) {
+  chrome.storage.local.get(null, (cur) => {
+    Object.keys(payload).forEach(k => pushUndo(k, cur ? cur[k] : undefined, payload[k]));
+    chrome.storage.local.set(payload, () => {
+      showToast(t("backupImportSuccess"));
+      setTimeout(() => location.reload(), 800);
+    });
+    if (typeof cb === "function") cb();
+  });
+}
 function importBackup(file) {
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -8050,12 +8196,42 @@ function importBackup(file) {
         showToast(t("backupImportInvalid"));
         return;
       }
-      showConfirm(t("backupImportConfirm"), () => {
-        chrome.storage.local.set(backup.data, () => {
-          showToast(t("backupImportSuccess"));
-          setTimeout(() => location.reload(), 800);
+      const summary = BACKUP_RECORD_KEYS.map(k => {
+        const v = backup.data[k];
+        if (!v) return null;
+        const n = Array.isArray(v) ? v.length : Object.keys(v).reduce((s, d) => s + (Array.isArray(v[d]) ? v[d].length : 1), 0);
+        return t(BACKUP_MODULE_NAMES[k]) + " " + n + t("itemCount");
+      }).filter(Boolean).join("，");
+      const modal = document.getElementById("backupImportModal");
+      const msgEl = document.getElementById("backupImportMsg");
+      if (!modal || !msgEl) {
+        showConfirm(t("backupImportConfirm"), () => applyBackupData(backup.data));
+        return;
+      }
+      msgEl.textContent = summary ? t("backupImportModeMsg", { summary }) : t("backupImportConfirm");
+      const close = () => modal.classList.remove("show");
+      const dataOnlyBtn = document.getElementById("backupImportDataOnly");
+      const allBtn = document.getElementById("backupImportAll");
+      const cancelBtn = document.getElementById("backupImportCancel");
+      const newDataOnly = dataOnlyBtn.cloneNode(true);
+      const newAll = allBtn.cloneNode(true);
+      const newCancel = cancelBtn.cloneNode(true);
+      dataOnlyBtn.parentNode.replaceChild(newDataOnly, dataOnlyBtn);
+      allBtn.parentNode.replaceChild(newAll, allBtn);
+      cancelBtn.parentNode.replaceChild(newCancel, cancelBtn);
+      modal.classList.add("show");
+      newDataOnly.addEventListener("click", () => {
+        close();
+        const payload = {};
+        BACKUP_RECORD_KEYS.forEach(k => {
+          if (backup.data.hasOwnProperty(k)) payload[k] = backup.data[k];
+          if (backup.data.hasOwnProperty(k + "Backup")) payload[k + "Backup"] = backup.data[k + "Backup"];
         });
+        applyBackupData(payload);
       });
+      newAll.addEventListener("click", () => { close(); applyBackupData(backup.data); });
+      newCancel.addEventListener("click", close);
+      modal.onclick = (ev) => { if (ev.target === modal) close(); };
     } catch (err) {
       showToast(t("backupImportInvalid"));
     }
