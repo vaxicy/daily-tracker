@@ -1172,7 +1172,7 @@ function updateMealRecords() {
           <div class="meal-item" data-index="${index}">
             <div class="meal-item-header">
               <span class="meal-type-tag ${meal.type}">${typeLabel[meal.type]}</span>
-              <span class="meal-time">${meal.time}</span>
+              ${isTimeShown("eat") ? `<span class="meal-time">${meal.time}</span>` : ""}
               <div class="meal-actions">
                 <button class="meal-action-btn edit-meal" data-index="${index}" data-tooltip="editTitle">✏️</button>
                 <button class="meal-action-btn delete-meal" data-index="${index}" data-tooltip="deleteTitle">🗑️</button>
@@ -1476,7 +1476,7 @@ function showEatEditModal(dateStr, dayRecords) {
           <option value="dinner">${t('dinner')}</option>
           <option value="snack">${t('snack')}</option>
         </select>
-        <input type="time" class="edit-input" id="eatAddTime" value="${defaultTimeStr}" style="width:110px;font-size:12px;padding:6px 8px;" />
+        ${isTimeShown("eat") ? `<input type="time" class="edit-input" id="eatAddTime" value="${defaultTimeStr}" style="width:110px;font-size:12px;padding:6px 8px;" />` : ""}
       </div>
       <!-- 内容+备注 -->
       <div class="edit-input-row">
@@ -1612,7 +1612,7 @@ function showEatEditModal(dateStr, dayRecords) {
 
       // 获取时间：优先用时间输入框的值
       let recordTime;
-      const timeVal = document.getElementById("eatAddTime").value;
+      const timeVal = document.getElementById("eatAddTime")?.value || "";
       if (timeVal) {
         const [h, m] = timeVal.split(":");
         recordTime = `${h.padStart(2,"0")}:${m.padStart(2,"0")}`;
@@ -1676,7 +1676,7 @@ function showEatEditModal(dateStr, dayRecords) {
       <!-- 默认预览（非编辑状态） -->
       <div id="eatPreview${idx}">
         <div class="edit-record-header">
-          <span class="edit-record-time">${typeLabel[rec.type] || ""} ${rec.time}</span>
+          <span class="edit-record-time">${typeLabel[rec.type] || ""}${isTimeShown("eat") ? " " + rec.time : ""}</span>
           <div class="edit-record-actions">
             <button class="edit-btn-edit" data-action="edit-eat" data-index="${idx}">${t('edit')}</button>
             <button class="edit-btn-delete" data-action="delete-eat" data-index="${idx}">${t('delete')}</button>
@@ -1701,7 +1701,7 @@ function showEatEditModal(dateStr, dayRecords) {
             <option value="dinner" ${rec.type === 'dinner' ? 'selected' : ''}>${t('dinner')}</option>
             <option value="snack" ${rec.type === 'snack' ? 'selected' : ''}>${t('snack')}</option>
           </select>
-          <input type="time" class="edit-input" id="eatEditTime${idx}" value="${parsedTime}" style="width:100px;font-size:12px;padding:5px 6px;" />
+          ${isTimeShown("eat") ? `<input type="time" class="edit-input" id="eatEditTime${idx}" value="${parsedTime}" style="width:100px;font-size:12px;padding:5px 6px;" />` : ""}
           <button class="edit-btn-delete" data-action="delete-eat" data-index="${idx}" style="padding:4px 8px;font-size:11px;flex-shrink:0;">${t('delete')}</button>
         </div>
         <div class="edit-input-row" style="margin-bottom:4px;">
@@ -1751,7 +1751,7 @@ function showEatEditModal(dateStr, dayRecords) {
           <option value="dinner">${t('dinner')}</option>
           <option value="snack">${t('snack')}</option>
         </select>
-        <input type="time" class="edit-input" id="eatAppendTime" value="${new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" })}" style="width:110px;font-size:12px;padding:6px 8px;" />
+        ${isTimeShown("eat") ? `<input type="time" class="edit-input" id="eatAppendTime" value="${new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" })}" style="width:110px;font-size:12px;padding:6px 8px;" />` : ""}
       </div>
       <div class="edit-input-row">
         <input class="edit-input" type="text" id="eatAppendContent" placeholder="${t('eatPlaceholder')}" style="font-size:12px;" />
@@ -1849,7 +1849,7 @@ function showEatEditModal(dateStr, dayRecords) {
 
     // 获取时间：优先用时间输入框的值
     let recordTime;
-    const timeVal = document.getElementById("eatAppendTime").value;
+    const timeVal = document.getElementById("eatAppendTime")?.value || "";
     if (timeVal) {
       const [h, m] = timeVal.split(":");
       recordTime = `${h.padStart(2,"0")}:${m.padStart(2,"0")}`;
@@ -1893,7 +1893,7 @@ function showEatEditModal(dateStr, dayRecords) {
 function saveEatRecord(idx) {
   const newType = document.getElementById("eatEditType" + idx).value;
   const newContent = document.getElementById("eatEditContent" + idx).value.trim();
-  const newTime = document.getElementById("eatEditTime" + idx).value;
+  const newTime = document.getElementById("eatEditTime" + idx)?.value || "";
   const newRemark = document.getElementById("eatEditRemark" + idx).value.trim();
   const newRating = parseInt(document.getElementById("eatEditRating" + idx).value) || 0;
   const newFullness = parseInt(document.getElementById("eatEditFullness" + idx).value) || 0;
@@ -1903,13 +1903,11 @@ function saveEatRecord(idx) {
     return;
   }
 
-  // 处理时间格式
+  // 处理时间格式：时间输入框不存在时保留原时间，不覆盖
   let recordTime = newTime;
   if (recordTime) {
     const [h, m] = recordTime.split(":");
     recordTime = `${h.padStart(2,"0")}:${m.padStart(2,"0")}`;
-  } else {
-    recordTime = new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" });
   }
 
   chrome.storage.local.get(["mealRecords"], (data) => {
@@ -1917,7 +1915,7 @@ function saveEatRecord(idx) {
     if (records[currentEditDate] && records[currentEditDate][idx]) {
       records[currentEditDate][idx].type = newType;
       records[currentEditDate][idx].content = newContent;
-      records[currentEditDate][idx].time = recordTime;
+      records[currentEditDate][idx].time = recordTime || records[currentEditDate][idx].time || new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" });
       records[currentEditDate][idx].remark = newRemark || undefined;
       records[currentEditDate][idx].rating = newRating || undefined;
       records[currentEditDate][idx].fullness = newFullness || undefined;
@@ -1980,7 +1978,7 @@ function showEatTooltip(e, dateStr) {
           const fullnessHtml = rec.fullness ? `🍽️ ${t('fullnessLabel')}: ${fullnessLevels[rec.fullness - 1] || ""}` : "";
           return `
             <div class="tooltip-record">
-              <div class="tooltip-record-time">${typeLabel[rec.type] || ""} ${rec.time}</div>
+              <div class="tooltip-record-time">${typeLabel[rec.type] || ""}${isTimeShown("eat") ? " " + rec.time : ""}</div>
               <div class="tooltip-record-remark">${rec.content}</div>
               <div class="tooltip-record-detail">
                 ${ratingHtml ? `<span class="tooltip-record-rating">⭐ ${t('rateLabelShort')}: ${ratingHtml}</span>` : ''}
@@ -2464,7 +2462,7 @@ function showDrinkTooltip(e, dateStr, dayRecords) {
     if (dayRecords.length > 0) {
       document.getElementById("tooltipRecords").innerHTML = dayRecords.map((rec, i) => `
         <div class="tooltip-record">
-          <div class="tooltip-record-time">${t('drinkRecord', { num: currentLang === 'zh' ? toChineseNum(i + 1) : (i + 1), time: rec.time })}</div>
+          <div class="tooltip-record-time">${isTimeShown("drink") ? t('drinkRecord', { num: currentLang === 'zh' ? toChineseNum(i + 1) : (i + 1), time: rec.time }) : recordLabelWithoutTime("drink", { num: currentLang === 'zh' ? toChineseNum(i + 1) : (i + 1) })}</div>
         </div>
       `).join("");
     } else {
@@ -2498,7 +2496,7 @@ function showDrinkEditModal(dateStr, dayRecords) {
         ? `<div class="edit-empty">${isToday ? t("noDrinkRecordToday") : t("noDrinkRecord")}</div>`
         : dayRecords.map((rec, i) => `
           <div class="edit-record-item">
-            <span class="edit-record-time">💧 ${rec.time}</span>
+            <span class="edit-record-time">💧${isTimeShown("drink") ? " " + rec.time : ""}</span>
             <span class="edit-record-note">${rec.remark ? escapeHtml(rec.remark) : ""}</span>
             <button class="edit-record-delete" data-drink-idx="${i}">✕</button>
           </div>
@@ -2508,12 +2506,12 @@ function showDrinkEditModal(dateStr, dayRecords) {
       <div class="edit-add-title">
         ${t('appendRecord')}
       </div>
-      <div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
+      ${isTimeShown("drink") ? `<div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
         <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
           <input type="radio" name="drinkAppendTimeMode" value="default" checked /> ${t('defaultTime')}
         </label>
         <input type="time" class="edit-input" id="drinkAppendTime" value="${new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" })}" style="width:110px;font-size:12px;padding:6px 8px;" />
-      </div>
+      </div>` : ""}
       <div class="edit-input-row" style="margin-top:8px;">
         <input class="edit-input" type="text" id="drinkAppendRemark" placeholder="${t('drinkRemarkPlaceholder')}" maxlength="50" style="font-size:11px;" />
       </div>
@@ -2550,7 +2548,7 @@ function showDrinkEditModal(dateStr, dayRecords) {
   if (appendBtn) {
     appendBtn.addEventListener("click", () => {
       const remark = document.getElementById("drinkAppendRemark").value.trim();
-      const timeVal = document.getElementById("drinkAppendTime").value;
+      const timeVal = document.getElementById("drinkAppendTime")?.value || "";
       const recordTime = timeVal ? (() => { const [h, m] = timeVal.split(":"); return `${h.padStart(2,"0")}:${m.padStart(2,"0")}`; })() : new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" });
       chrome.storage.local.get(["drinkRecords"], (data) => {
         const records = data.drinkRecords || {};
@@ -3024,7 +3022,7 @@ function showPoopEditModal(dateStr, dayRecords) {
       <div class="edit-empty" style="margin-bottom: 12px;">${t('noPoopRecord')}</div>
       <div class="edit-add-new-section" style="margin-top:0;">
         <div class="edit-add-title">${t('makeUpCheckin')}</div>
-        <div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
+        ${isTimeShown("poop") ? `<div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
           <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
             <input type="radio" name="poopTimeMode" value="default" checked /> ${t('defaultTime')}
           </label>
@@ -3037,7 +3035,7 @@ function showPoopEditModal(dateStr, dayRecords) {
           <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
             <input type="radio" name="poopTimeMode" value="custom" /> ${t('customTime')}
           </label>
-        </div>
+        </div>` : ""}
         <div class="bristol-selector-add" style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:10px;color:var(--muted);white-space:nowrap;">${t('bristolTypeLabel')}</span>
           ${(t("bristolTypes") || []).map((label, i) => `<button class="bristol-btn" data-type="${i+1}" data-tooltip="${label}(${(t("bristolDescs") || [])[i] || ''})">${i+1}</button>`).join("")}
@@ -3179,7 +3177,7 @@ function showPoopEditModal(dateStr, dayRecords) {
     return `
     <div class="edit-record-item" data-index="${idx}">
       <div class="edit-record-header">
-        <span class="edit-record-time">${t('poopRecord', { num: idx + 1, time: rec.time })}</span>
+        <span class="edit-record-time">${isTimeShown("poop") ? t('poopRecord', { num: idx + 1, time: rec.time }) : recordLabelWithoutTime("poop", { num: idx + 1 })}</span>
         <div class="edit-record-actions">
           <button class="edit-btn-edit" data-action="edit-poop" data-index="${idx}">${t('edit')}</button>
           <button class="edit-btn-delete" data-action="delete-poop" data-index="${idx}">${t('delete')}</button>
@@ -3201,10 +3199,10 @@ function showPoopEditModal(dateStr, dayRecords) {
       <div class="poop-color-picker expanded" data-idx="${idx}" style="margin-top:4px;">
         ${poopColors.map((label, i) => `<button class="poop-color-btn-sm ${rec.color === (i+1) ? 'active' : ''}" data-idx="${idx}" data-color="${i+1}" data-tooltip="${label}" style="background:${POOP_COLOR_MAP[i] || '#eee'};"></button>`).join("")}
       </div>
-      <div class="edit-input-row" id="poopEditFormTime${idx}" style="display:none;align-items:center;margin-top:8px;">
+      ${isTimeShown("poop") ? `<div class="edit-input-row" id="poopEditFormTime${idx}" style="display:none;align-items:center;margin-top:8px;">
         <input type="time" class="edit-input" id="poopEditTime${idx}" value="${parsedTime}" placeholder="HH:mm" style="width:auto;flex:none;" />
         <span style="font-size:11px;color:#999;white-space:nowrap;margin-left:12px;">${t('modifyRecordTime')}</span>
-      </div>
+      </div>` : ""}
       <div class="edit-input-row" id="poopEditForm${idx}" style="display:none;">
         <input class="edit-input" type="text" id="poopEditContent${idx}" value="${rec.remark || ""}" placeholder="${t('editRemarkPlaceholder')}" />
         <div style="display:flex;gap:8px;margin-top:6px;">
@@ -3221,12 +3219,12 @@ function showPoopEditModal(dateStr, dayRecords) {
         ${t('appendRecord')}
       </div>
       <!-- 时间一行 -->
-      <div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
+      ${isTimeShown("poop") ? `<div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
         <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
           <input type="radio" name="poopAppendTimeMode" value="default" checked /> ${t('defaultTime')}
         </label>
         <input type="time" class="edit-input" id="poopAppendTime" value="${new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" })}" style="width:110px;font-size:12px;padding:6px 8px;" />
-      </div>
+      </div>` : ""}
       <!-- Bristol 选择 -->
       <div style="font-size:10px;color:var(--muted);white-space:nowrap;margin-top:6px;">${t('bristolTypeLabel')}</div>
       <div class="bristol-selector-add" style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
@@ -3278,7 +3276,7 @@ function showPoopEditModal(dateStr, dayRecords) {
       let addColor = 0;
       colorBtns.forEach(btn => { if (btn.classList.contains("active")) addColor = parseInt(btn.dataset.color); });
       const remark = document.getElementById("poopAppendRemark").value.trim();
-      const timeVal = document.getElementById("poopAppendTime").value;
+      const timeVal = document.getElementById("poopAppendTime")?.value || "";
       const recordTime = timeVal ? (() => { const [h, m] = timeVal.split(":"); return `${h.padStart(2,"0")}:${m.padStart(2,"0")}`; })() : new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" });
       chrome.storage.local.get(["poopRecords"], (data) => {
         const records = data.poopRecords || {};
@@ -3428,7 +3426,7 @@ function showPoopTooltip(e, dateStr) {
           lines.push(`📝 ${remarkHtml || t('noRemark')}`);
           return `
             <div class="tooltip-record">
-              <div class="tooltip-record-time">${t('poopRecord', { num: i + 1, time: rec.time })}</div>
+              <div class="tooltip-record-time">${isTimeShown("poop") ? t('poopRecord', { num: i + 1, time: rec.time }) : recordLabelWithoutTime("poop", { num: i + 1 })}</div>
               <div class="tooltip-record-detail">
                 ${lines.map(l => `<div>${l}</div>`).join("")}
               </div>
@@ -3594,7 +3592,7 @@ function updatePoopTodayStatus() {
       poopTodayCount.textContent = todayRecord.length;
       poopRecordsList.innerHTML = todayRecord.map((rec, idx) => `
         <div class="record-item" data-index="${idx}">
-          <span class="record-time">${rec.time}</span>
+          ${isTimeShown("poop") ? `<span class="record-time">${rec.time}</span>` : ""}
           <span class="record-remark">${rec.remark || t('noRemark')}</span>
           ${rec.color ? `<span class="record-color-dot" style="background:${POOP_COLOR_MAP[rec.color - 1] || '#eee'};" data-tooltip="${poopColors[rec.color - 1] || ""}"></span>` : ""}
           <div class="record-actions">
@@ -3819,7 +3817,7 @@ function showPeeEditModal(dateStr, dayRecords) {
       <div class="edit-empty" style="margin-bottom: 12px;">${t('noPeeRecord')}</div>
       <div class="edit-add-new-section" style="margin-top:0;">
         <div class="edit-add-title">${t('makeUpCheckin')}</div>
-        <div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
+        ${isTimeShown("pee") ? `<div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
           <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
             <input type="radio" name="peeTimeMode" value="default" checked /> ${t('defaultTime')}
           </label>
@@ -3832,7 +3830,7 @@ function showPeeEditModal(dateStr, dayRecords) {
           <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
             <input type="radio" name="peeTimeMode" value="custom" /> ${t('customTime')}
           </label>
-        </div>
+        </div>` : ""}
         <div class="edit-input-row">
           <input class="edit-input" type="text" id="peeAddRemark" placeholder="${t('remarkPlaceholder')}" />
         </div>
@@ -3954,7 +3952,7 @@ function showPeeEditModal(dateStr, dayRecords) {
     return `
     <div class="edit-record-item" data-index="${idx}">
       <div class="edit-record-header">
-        <span class="edit-record-time">${t('peeRecord', { num: idx + 1, time: rec.time })}</span>
+        <span class="edit-record-time">${isTimeShown("pee") ? t('peeRecord', { num: idx + 1, time: rec.time }) : recordLabelWithoutTime("pee", { num: idx + 1 })}</span>
         <div class="edit-record-actions">
           <button class="edit-btn-edit" data-action="edit-pee" data-index="${idx}">${t('edit')}</button>
           <button class="edit-btn-delete" data-action="delete-pee" data-index="${idx}">${t('delete')}</button>
@@ -3969,10 +3967,10 @@ function showPeeEditModal(dateStr, dayRecords) {
         <span style="font-size:10px;color:var(--muted);white-space:nowrap;">${t('peeColorLabel')}</span>
         ${colorBtns}
       </div>
-      <div class="edit-input-row" id="peeEditFormTime${idx}" style="display:none;align-items:center;">
+      ${isTimeShown("pee") ? `<div class="edit-input-row" id="peeEditFormTime${idx}" style="display:none;align-items:center;">
         <input type="time" class="edit-input" id="peeEditTime${idx}" value="${parsedTime}" placeholder="HH:mm" style="width:auto;flex:none;" />
         <span style="font-size:11px;color:#999;white-space:nowrap;margin-left:12px;">${t('modifyRecordTime')}</span>
-      </div>
+      </div>` : ""}
       <div class="edit-input-row" id="peeEditForm${idx}" style="display:none;">
         <input class="edit-input" type="text" id="peeEditContent${idx}" value="${rec.remark || ""}" placeholder="${t('editRemarkPlaceholder')}" />
         <div style="display:flex;gap:8px;margin-top:6px;">
@@ -3988,12 +3986,12 @@ function showPeeEditModal(dateStr, dayRecords) {
       <div class="edit-add-title">
         ${t('appendRecord')}
       </div>
-      <div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
+      ${isTimeShown("pee") ? `<div class="edit-input-row" style="display:flex;align-items:center;gap:8px;">
         <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
           <input type="radio" name="peeAppendTimeMode" value="default" checked /> ${t('defaultTime')}
         </label>
         <input type="time" class="edit-input" id="peeAppendTime" value="${new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" })}" style="width:110px;font-size:12px;padding:6px 8px;" />
-      </div>
+      </div>` : ""}
       <div class="pee-amount-selector-add" style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <span style="font-size:10px;color:var(--muted);white-space:nowrap;">${t('peeAmountLabel')}</span>
         ${peeAmounts.map((label, i) => `<button class="pee-amount-btn-sm" data-amount="${i+1}">${label}</button>`).join('')}
@@ -4041,7 +4039,7 @@ function showPeeEditModal(dateStr, dayRecords) {
       let addColor = 0;
       appendColorBtns.forEach(btn => { if (btn.classList.contains("active")) addColor = parseInt(btn.dataset.color); });
       const remark = document.getElementById("peeAppendRemark").value.trim();
-      const timeVal = document.getElementById("peeAppendTime").value;
+      const timeVal = document.getElementById("peeAppendTime")?.value || "";
       const recordTime = timeVal ? (() => { const [h, m] = timeVal.split(":"); return `${h.padStart(2,"0")}:${m.padStart(2,"0")}`; })() : new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" });
       chrome.storage.local.get(["peeRecords"], (data) => {
         const records = data.peeRecords || {};
@@ -4173,7 +4171,7 @@ function showPeeTooltip(e, dateStr) {
           }
           return `
           <div class="tooltip-record">
-            <div class="tooltip-record-time">${t('peeRecord', { num: i + 1, time: rec.time })} ${amountInfo}${colorInfo}</div>
+            <div class="tooltip-record-time">${isTimeShown("pee") ? t('peeRecord', { num: i + 1, time: rec.time }) : recordLabelWithoutTime("pee", { num: i + 1 })} ${amountInfo}${colorInfo}</div>
             ${rec.remark ? `<div class="tooltip-record-remark">${rec.remark}</div>` : ""}
           </div>
         `;
@@ -4364,7 +4362,7 @@ function updatePeeTodayStatus() {
         const colorDot = rec.color ? `<span class="record-color-dot" style="background:${PEE_COLOR_MAP[rec.color - 1] || '#eee'};" data-tooltip="${peeColors[rec.color - 1] || ""}"></span>` : "";
         return `
         <div class="record-item" data-index="${idx}">
-          <span class="record-time pee-time">${rec.time}</span>
+          ${isTimeShown("pee") ? `<span class="record-time pee-time">${rec.time}</span>` : ""}
           <span class="record-remark">${rec.remark || t('noRemark')}${amountText}</span>
           ${colorDot}
           <div class="record-actions">
@@ -4627,7 +4625,8 @@ editModalBody.addEventListener("click", (e) => {
   
   // 排便编辑
   else if (action === "edit-poop") {
-    document.getElementById("poopEditFormTime" + idx).style.display = "flex";
+    const poopTimeForm = document.getElementById("poopEditFormTime" + idx);
+    if (poopTimeForm) poopTimeForm.style.display = isTimeShown("poop") ? "flex" : "none";
     document.getElementById("poopEditForm" + idx).style.display = "block";
     document.getElementById("poopContent" + idx).style.display = "none";
   } else if (action === "cancel-poop") {
@@ -4668,7 +4667,8 @@ editModalBody.addEventListener("click", (e) => {
   
   // 排尿编辑
   else if (action === "edit-pee") {
-    document.getElementById("peeEditFormTime" + idx).style.display = "flex";
+    const peeTimeForm = document.getElementById("peeEditFormTime" + idx);
+    if (peeTimeForm) peeTimeForm.style.display = isTimeShown("pee") ? "flex" : "none";
     document.getElementById("peeEditForm" + idx).style.display = "block";
     document.getElementById("peeContent" + idx).style.display = "none";
   } else if (action === "cancel-pee") {
@@ -5917,6 +5917,37 @@ sidebarToggleBtn.addEventListener("click", openSidebar);
 sidebarCloseBtn.addEventListener("click", closeSidebar);
 sidebarOverlay.addEventListener("click", closeSidebar);
 
+// ==================== 按模块控制是否显示打卡时刻 ====================
+// 默认全开；某模块关闭后，今日列表 / 日历悬停 / 编辑弹窗与表单都不显示时刻，
+// 但记录中的 time 仍照常保存（补打卡或编辑时按当前时间或原时间兜底）。
+const TIME_DISPLAY_MODULES = ["eat", "drink", "poop", "pee"];
+let timeDisplayStates = { eat: true, drink: true, poop: true, pee: true };
+function isTimeShown(moduleKey) {
+  return timeDisplayStates[moduleKey] !== false;
+}
+// 复用现有 i18n 模板去掉时间部分，避免每种语言各写一份「第N次」
+function recordLabelWithoutTime(moduleKey, params) {
+  return t(moduleKey + "Record", Object.assign({}, params, { time: "" }))
+    .replace(/[\s·•:：\-–]+$/, "")
+    .trim();
+}
+function loadTimeDisplayStates() {
+  chrome.storage.local.get(["timeDisplayStates"], (data) => {
+    const saved = data.timeDisplayStates || {};
+    TIME_DISPLAY_MODULES.forEach((k) => {
+      timeDisplayStates[k] = saved[k] !== false;
+      const el = document.getElementById("sbTime" + k.charAt(0).toUpperCase() + k.slice(1));
+      if (el) el.checked = isTimeShown(k);
+    });
+    refreshTimeDisplayViews();
+  });
+}
+function refreshTimeDisplayViews() {
+  updateMealRecords();
+  updatePoopTodayStatus();
+  updatePeeTodayStatus();
+}
+
 // 功能模块映射
 const moduleMap = {
   eat:   { page: "pageEat", nav: "navEat", switch: "sbEat" },
@@ -5966,6 +5997,20 @@ function loadModuleStates() {
     chrome.storage.local.set({ moduleStates: states }, () => {
       applyModuleVisibility();
       const _modNames = { eat: t("eatModule"), drink: t("drinkModule"), poop: t("poopModule"), pee: t("peeModule") }; showToast(document.getElementById(moduleMap[key].switch).checked ? t("moduleShown", { name: _modNames[key] }) : t("moduleHidden", { name: _modNames[key] }));
+    });
+  });
+});
+
+// 时间显示开关：按模块独立持久化 + 即时刷新
+TIME_DISPLAY_MODULES.forEach((key) => {
+  const el = document.getElementById("sbTime" + key.charAt(0).toUpperCase() + key.slice(1));
+  if (!el) return;
+  el.addEventListener("change", () => {
+    timeDisplayStates[key] = el.checked;
+    chrome.storage.local.set({ timeDisplayStates: Object.assign({}, timeDisplayStates) }, () => {
+      const names = { eat: t("eatModule"), drink: t("drinkModule"), poop: t("poopModule"), pee: t("peeModule") };
+      showToast(t(el.checked ? "timeShown" : "timeHidden", { name: names[key] }));
+      refreshTimeDisplayViews();
     });
   });
 });
@@ -6056,6 +6101,7 @@ initDrinkTimer();
 updateDrinkStats();
 updateBadge();
 loadModuleStates();
+loadTimeDisplayStates();
 
 // 自定义标签弹窗事件
 document.getElementById("tagModalClose")?.addEventListener("click", closeTagModal);
