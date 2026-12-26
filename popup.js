@@ -6043,35 +6043,6 @@ function applyModuleVisibility() {
   }
 }
 
-// 侧边栏分组折叠（功能设置 / 时间显示），状态持久化
-let sidebarGroupsCollapsed = {};
-function applySidebarGroups() {
-  document.querySelectorAll(".sidebar-group-toggle").forEach(btn => {
-    const group = document.getElementById(btn.dataset.group);
-    const collapsed = !!sidebarGroupsCollapsed[btn.dataset.group];
-    if (group) group.classList.toggle("collapsed", collapsed);
-    btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
-  });
-}
-function initSidebarGroups() {
-  if (chrome.storage && chrome.storage.local) {
-    chrome.storage.local.get(["sidebarGroupsCollapsed"], (data) => {
-      sidebarGroupsCollapsed = data.sidebarGroupsCollapsed || {};
-      applySidebarGroups();
-    });
-  }
-  document.querySelectorAll(".sidebar-group-toggle").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.group;
-      sidebarGroupsCollapsed[key] = !sidebarGroupsCollapsed[key];
-      applySidebarGroups();
-      if (chrome.storage && chrome.storage.local) {
-        chrome.storage.local.set({ sidebarGroupsCollapsed });
-      }
-    });
-  });
-}
-
 // 加载保存的状态
 function loadModuleStates() {
   chrome.storage.local.get(["moduleStates"], (data) => {
@@ -6199,7 +6170,6 @@ updateBadge();
 loadModuleStates();
 loadTimeDisplayStates();
 loadUndoStack();
-initSidebarGroups();
 
 // 自定义标签弹窗事件
 document.getElementById("tagModalClose")?.addEventListener("click", closeTagModal);

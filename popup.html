@@ -4081,22 +4081,6 @@
         transition: all 0.2s;
       }
       .sidebar-close-btn:hover { background: rgba(12,42,77,0.15); color: var(--text); }
-      /* 侧边栏分组折叠：按钮落在分组标题下方分隔线的右端，与关闭按钮拉开距离 */
-      .sidebar-group.collapsed { display: none; }
-      .sidebar-group-header { position: relative; }
-      .sidebar-group-toggle {
-        position: absolute; right: 0; bottom: -11px;
-        width: 22px; height: 22px; padding: 0;
-        display: flex; align-items: center; justify-content: center;
-        border: 1px solid rgba(12,42,77,0.08); border-radius: 50%;
-        background: var(--sidebar-bg, var(--card-bg, #fff));
-        color: var(--muted); cursor: pointer;
-        transition: color 0.2s ease, background 0.2s ease;
-      }
-      .sidebar-group-toggle:hover { color: var(--text); }
-      .sidebar-group-chevron { transition: transform 0.2s ease; }
-      .sidebar-group-toggle[aria-expanded="false"] .sidebar-group-chevron { transform: rotate(-90deg); }
-      body[data-theme="dark"] .sidebar-group-toggle { border-color: rgba(148,163,184,0.14); }
       .backup-import-btns { flex-direction: column; align-items: stretch; }
       .backup-import-btns .inline-confirm-btn { width: 100%; }
       .sidebar-item {
@@ -7028,14 +7012,10 @@
     <button class="sidebar-toggle-btn" id="sidebarToggleBtn" data-i18n-title="funcSettings">⚙</button>
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
     <div class="sidebar-panel" id="sidebarPanel">
-      <div class="sidebar-header sidebar-group-header">
+      <div class="sidebar-header">
         <span class="sidebar-title" data-i18n="funcSettings">功能设置</span>
         <button class="sidebar-close-btn" id="sidebarCloseBtn">×</button>
-        <button type="button" class="sidebar-group-toggle" data-group="groupModules" aria-expanded="true">
-          <svg class="sidebar-group-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
       </div>
-      <div class="sidebar-group" id="groupModules">
       <div class="sidebar-item">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon eat-icon">🍽️</div>
@@ -7086,17 +7066,12 @@
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
       </div>
-      </div>
 
       <!-- 时间显示：按模块独立控制打卡时刻 -->
       <div class="theme-divider"></div>
-      <div class="sidebar-header sidebar-group-header" style="margin-top:4px;margin-bottom:18px;padding-bottom:10px;">
+      <div class="sidebar-header" style="margin-top:4px;margin-bottom:12px;padding-bottom:10px;">
         <span class="sidebar-title" data-i18n="timeDisplay">🕒 时间显示</span>
-        <button type="button" class="sidebar-group-toggle" data-group="groupTimeDisplay" aria-expanded="true">
-          <svg class="sidebar-group-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
       </div>
-      <div class="sidebar-group" id="groupTimeDisplay">
       <div class="sidebar-item">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon eat-icon">🍽️</div>
@@ -7136,7 +7111,6 @@
           <input type="checkbox" id="sbTimePee" checked />
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
-      </div>
       </div>
 
       <!-- 提醒管理 -->
