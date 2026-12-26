@@ -6043,6 +6043,26 @@ function applyModuleVisibility() {
   }
 }
 
+// 侧边栏分组折叠：纯箭头在标题左侧，默认全展开，状态仅当前会话内保存
+const sidebarGroupsCollapsed = {};
+function applySidebarGroups() {
+  document.querySelectorAll(".sidebar-group-toggle").forEach(btn => {
+    const group = document.getElementById(btn.dataset.group);
+    const collapsed = !!sidebarGroupsCollapsed[btn.dataset.group];
+    if (group) group.classList.toggle("collapsed", collapsed);
+    btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  });
+}
+function initSidebarGroups() {
+  document.querySelectorAll(".sidebar-group-toggle").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.group;
+      sidebarGroupsCollapsed[key] = !sidebarGroupsCollapsed[key];
+      applySidebarGroups();
+    });
+  });
+}
+
 // 加载保存的状态
 function loadModuleStates() {
   chrome.storage.local.get(["moduleStates"], (data) => {
@@ -6170,6 +6190,7 @@ updateBadge();
 loadModuleStates();
 loadTimeDisplayStates();
 loadUndoStack();
+initSidebarGroups();
 
 // 自定义标签弹窗事件
 document.getElementById("tagModalClose")?.addEventListener("click", closeTagModal);
