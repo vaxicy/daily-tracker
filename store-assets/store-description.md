@@ -3,7 +3,7 @@
 > 适用于 Chrome Web Store「说明 / Description」字段（上限 16,000 字符）。
 > 更新日期：2026-12-27
 > 功能版本：3.7.9
-> 当前为五语简短专业版（每语 2–3 句，避免功能清单式堆砌）。
+> 当前为八语简短专业版（每语 2–3 句，避免功能清单式堆砌）。
 >
 > **语言表述约定（2026-09-25）**：商店文案里**不写具体语种数量**，统一写「多国语言 / multiple languages / varios idiomas …」
 > —— 以后新增语种时商店文案一个字都不用改。需要列出具体语种的地方只在 README 里维护。
@@ -37,3 +37,21 @@ Daily Habit Tracker は、食事・水分・排便・排尿・生理の記録と
 ## 한국어
 
 Daily Habit Tracker는 식사·수분·배변·배뇨·생리 기록과 개인 할 일을 통합 캘린더에서 관리하는 로컬 브라우저 확장 프로그램입니다. 일별 기록을 확인하고 할 일을 완료로 표시할 수 있으며, 모듈 순서와 알림, 화면 스타일을 자유롭게 설정할 수 있습니다. 모든 데이터는 브라우저에만 저장되며 계정 등록이 필요하지 않습니다.
+
+---
+
+## Français
+
+Daily Habit Tracker est une extension locale de gestion de santé quotidienne qui réunit les suivis des repas, de l'hydratation, des selles, de la miction et du cycle, ainsi que les tâches personnelles, dans une vue de calendrier unifiée. Elle permet de consulter le résumé journalier, de marquer les tâches terminées et de personnaliser l'ordre des modules, les rappels et l'apparence. Toutes les données restent dans le navigateur, sans création de compte.
+
+---
+
+## Deutsch
+
+Daily Habit Tracker ist eine lokale Browser-Erweiterung für die tägliche Gesundheitspflege, die Ernährung, Flüssigkeitsaufnahme, Stuhlgang, Urin, Zyklus und persönliche Aufgaben in einer einheitlichen Kalenderansicht zusammenführt. Tageseinträge lassen sich einsehen, Aufgaben als erledigt markieren sowie Modulreihenfolge, Erinnerungen und Erscheinungsbild anpassen. Alle Daten verbleiben im Browser; ein Konto ist nicht erforderlich.
+
+---
+
+## Русский
+
+Daily Habit Tracker — локальное браузерное расширение для повседневного контроля здоровья, объединяющее записи о питании, гидратации, стуле, мочеиспускании и менструальном цикле, а также личные задачи в едином календаре. Позволяет просматривать дела дня, отмечать выполненные пункты и настраивать порядок модулей, напоминания и оформление. Все данные хранятся только в браузере, регистрация не требуется.
