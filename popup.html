@@ -3493,12 +3493,14 @@
         padding: 12px 14px;
         min-width: 160px;
         max-width: 260px;
+        max-height: calc(100vh - 16px);
         box-shadow: 0 8px 32px rgba(12,42,77,0.18);
         pointer-events: auto;
         transition: opacity 0.15s ease;
       }
       .tooltip.show { 
-        display: block; 
+        display: flex;
+        flex-direction: column;
         opacity: 1;
         cursor: pointer;
       }
@@ -3526,10 +3528,16 @@
       .tooltip-poop-count.eat-count {
         color: var(--eat-text, var(--eat));
       }
+      /* 记录区可滚动：隐藏原生滚动条，滚动条交给项目自带的 JS 滚动条 */
       .tooltip-records {
-        max-height: 160px;
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: 220px;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
       }
+      .tooltip-records::-webkit-scrollbar { width: 0; height: 0; }
       .tooltip-record {
         padding: 6px 0;
         font-size: 12px;
@@ -5245,6 +5253,8 @@
         border-radius: 0;
       }
       #customScrollbar.visible { display: block; pointer-events: auto; }
+      /* 悬浮卡片内滚动时才显示 JS 滚动条（其余区域仍按用户要求隐藏） */
+      #customScrollbar.visible.tip-visible { display: block !important; pointer-events: auto; }
       .custom-scrollbar-thumb {
         position: absolute;
         top: 0;

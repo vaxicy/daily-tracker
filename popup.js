@@ -3531,14 +3531,30 @@ tooltipEl.addEventListener("click", () => {
 
 function positionTooltip(e) {
   const rect = e.target.getBoundingClientRect();
+  const tip = document.getElementById("tooltip");
+  // 量出实际高度（卡片还没显示时临时显示一次，量完立即隐藏）
+  let tipH = 200;
+  if (tip) {
+    const wasShown = tip.classList.contains("show");
+    if (!wasShown) tip.style.visibility = "hidden";
+    tip.classList.add("show");
+    tipH = tip.offsetHeight || tipH;
+    if (!wasShown) {
+      tip.classList.remove("show");
+      tip.style.visibility = "";
+    }
+  }
   let left = rect.right + 10;
   let top = rect.top - 10;
-  if (left + 220 > window.innerWidth) left = rect.left - 230;
+  if (left + 260 > window.innerWidth) left = rect.left - 270;
   if (left < 10) left = 10;
-  if (top + 200 > window.innerHeight) top = window.innerHeight - 210;
-  if (top < 10) top = 10;
-  document.getElementById("tooltip").style.left = left + "px";
-  document.getElementById("tooltip").style.top = top + "px";
+  // 卡片整体落在弹窗内，超出时上移
+  if (top + tipH > window.innerHeight - 8) top = window.innerHeight - tipH - 8;
+  if (top < 8) top = 8;
+  if (tip) {
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
 }
 
 poopToggleBtn.addEventListener("click", () => {
@@ -5379,7 +5395,8 @@ function initCustomScrollbar() {
     "mealRecords",
     "poopRecordsList",
     "peeRecordsList",
-    "periodCycleTable"
+    "periodCycleTable",
+    "tooltipRecords"
   ];
 
   let activeBounded = null; // 最近被滚动过的有界容器（用于页面内的记录列表等）
@@ -5464,16 +5481,21 @@ function initCustomScrollbar() {
   function update() {
     if (editModalIsOpen()) {
       bar.classList.remove("visible");
+      bar.classList.remove("tip-visible");
       thumb.style.height = "0px";
       return;
     }
     active = getActiveContainer();
+    // 悬浮卡片内的记录区：显示 JS 滚动条并贴到卡片右内侧
+    const isTip = active.type === "bounded" && active.el && active.el.id === "tooltipRecords";
+    bar.classList.toggle("tip-visible", isTip);
     const m = getMetrics(active);
     const maxScroll = m.scrollHeight - m.clientHeight;
     const scrollable = maxScroll > 1;
     dlog("update:", active.type, "scrollHeight=", m.scrollHeight, "clientHeight=", m.clientHeight, "scrollTop=", m.scrollTop, "scrollable=", scrollable);
     if (!scrollable) {
       bar.classList.remove("visible");
+      bar.classList.remove("tip-visible");
       thumb.style.height = "0px";
       return;
     }
@@ -5493,7 +5515,9 @@ function initCustomScrollbar() {
       const rightGap = window.innerWidth - rect.right;
       bar.style.top = rect.top + "px";
       bar.style.height = trackH + "px";
-      bar.style.right = Math.max(0, rightGap) + "px";
+      bar.style.right = Math.max(0, isTip
+        ? window.innerWidth - ((active.el.closest(".tooltip") || active.el).getBoundingClientRect().right - 9)
+        : rightGap) + "px";
     }
 
     const ratio = m.clientHeight / m.scrollHeight;
@@ -6138,6 +6162,10 @@ function renderTodoCalendar() {
 let todoTooltipTimeout = null;
 const TODO_TOOLTIP_MAX = 8;
 
+function refreshTooltipScrollbar() {
+  if (typeof window.updateCustomScrollbar === "function") window.updateCustomScrollbar();
+}
+
 function renderTodoTooltipBody(dateStr, records) {
   const recordsEl = document.getElementById("tooltipRecords");
   const countEl = document.getElementById("tooltipCount");
@@ -6177,6 +6205,7 @@ function showTodoTooltip(e, dateStr) {
       activeTooltipType = "todo";
       const tip = document.getElementById("tooltip");
       if (tip) tip.classList.add("show");
+      refreshTooltipScrollbar();
     });
   }, 100);
 }
