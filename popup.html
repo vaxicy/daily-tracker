@@ -1486,16 +1486,22 @@
         display: flex; align-items: center; gap: 9px;
         padding: 9px 2px;
         border-bottom: 1px solid var(--card-border, rgba(12,42,77,0.08));
+        cursor: pointer;
       }
+      .todo-item:focus-within { background: color-mix(in srgb, var(--primary2, var(--primary)) 6%, transparent); }
       .todo-item:last-child { border-bottom: none; }
       .todo-check {
+        position: relative;
         width: 18px; height: 18px; flex-shrink: 0; padding: 0;
         border: 1.6px solid color-mix(in srgb, var(--text) 28%, transparent);
         border-radius: 6px; background: transparent; color: transparent;
         display: flex; align-items: center; justify-content: center; cursor: pointer;
+        align-self: center;
         transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
       }
-      .todo-check svg { opacity: 0; transform: scale(0.6); transition: opacity 0.18s ease, transform 0.18s ease; }
+      /* 扩大点击热区：小方框也好点 */
+      .todo-check::before { content: ''; position: absolute; inset: -6px; border-radius: 12px; }
+      .todo-check svg { pointer-events: none; opacity: 0; transform: scale(0.6); transition: opacity 0.18s ease, transform 0.18s ease; }
       .todo-item.done .todo-check {
         background: var(--primary2, var(--primary));
         border-color: var(--primary2, var(--primary));
@@ -1515,6 +1521,7 @@
       }
       @keyframes todoStrike { to { transform: scaleX(1); } }
       .todo-del {
+        position: relative;
         width: 20px; height: 20px; flex-shrink: 0; padding: 0;
         border: none; background: none; color: var(--muted); cursor: pointer;
         display: flex; align-items: center; justify-content: center;
@@ -1522,6 +1529,7 @@
       }
       .todo-item:hover .todo-del, .todo-del:focus-visible { opacity: 1; }
       .todo-del:hover { color: var(--text); }
+      .todo-del svg { pointer-events: none; }
       .todo-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 18px 0; }
       /* 悬浮卡片里的待办条目 */
       .tooltip-poop-count.todo-count { color: var(--primary-text, var(--primary)); }

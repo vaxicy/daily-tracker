@@ -6226,6 +6226,17 @@ function hideTodoTooltip(e) {
 function renderTodoList() {
   const listEl = document.getElementById("todoList");
   if (!listEl) return;
+  // 重渲染前记住焦点，重渲染后还原，键盘操作不会因为列表刷新而失焦
+  const activeEl = document.activeElement;
+  let focusId = null, focusKind = null;
+  if (activeEl && activeEl.closest) {
+    const owner = activeEl.closest(".todo-item");
+    if (owner) {
+      focusId = owner.dataset.id;
+      if (activeEl.classList.contains("todo-check")) focusKind = "todo-check";
+      else if (activeEl.classList.contains("todo-text")) focusKind = "todo-text";
+    }
+  }
   const dateEl = document.getElementById("todoSelectedDate");
   if (dateEl) dateEl.textContent = formatDateDisplay(todoSelectedDate);
   chrome.storage.local.get(["todoRecords"], (data) => {
@@ -6242,15 +6253,19 @@ function renderTodoList() {
     }
     listEl.innerHTML = items.map((it) => `
       <div class="todo-item${it.done ? " done" : ""}" data-id="${it.id}">
-        <button class="todo-check" data-id="${it.id}" aria-label="${t("todoToggle")}" aria-pressed="${it.done ? "true" : "false"}">
+        <button type="button" class="todo-check" data-id="${it.id}" aria-label="${t("todoToggle")}" aria-pressed="${it.done ? "true" : "false"}">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 7"/></svg>
         </button>
-        <span class="todo-text" data-id="${it.id}"><span class="todo-text-inner">${escapeHtml(it.text || "")}</span></span>
-        <button class="todo-del" data-id="${it.id}" aria-label="${t("deleteTitle")}">
+        <span class="todo-text" data-id="${it.id}" role="button" tabindex="0" aria-pressed="${it.done ? "true" : "false"}"><span class="todo-text-inner">${escapeHtml(it.text || "")}</span></span>
+        <button type="button" class="todo-del" data-id="${it.id}" aria-label="${t("deleteTitle")}">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
         </button>
       </div>
     `).join("");
+    if (focusId && focusKind) {
+      const restore = listEl.querySelector(`[data-id="${focusId}"].${focusKind}`);
+      if (restore && restore.focus) restore.focus();
+    }
   });
 }
 
@@ -6334,6 +6349,7 @@ function initTodoPage() {
     });
   }
   if (listEl) {
+    // 勾选框、文字、整行点击都能切换完成；删除按钮除外
     listEl.addEventListener("click", (e) => {
       const delBtn = e.target.closest(".todo-del");
       if (delBtn) {
@@ -6341,13 +6357,20 @@ function initTodoPage() {
         deleteTodoItem(delBtn.dataset.id);
         return;
       }
-      const checkBtn = e.target.closest(".todo-check");
-      const textEl = e.target.closest(".todo-text");
-      const target = checkBtn || textEl;
-      if (target) {
+      const itemEl = e.target.closest(".todo-item");
+      if (itemEl) {
         e.stopPropagation();
-        toggleTodoItem(target.dataset.id);
+        toggleTodoItem(itemEl.dataset.id);
       }
+    });
+    // 文字可聚焦后用 Enter / 空格切换
+    listEl.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const textEl = e.target.closest(".todo-text");
+      if (!textEl) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggleTodoItem(textEl.dataset.id);
     });
   }
   if (prevBtn) {
@@ -8625,6 +8648,8 @@ function handleGlobalEnter(e) {
   // 输入框 / 文本域 / 可编辑元素内不拦截，交给元素自身处理（如 mealInput 的 Enter 记录饮食、备注框换行）
   const el = e.target;
   if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+  // 焦点在按钮/链接/下拉等可交互元素时，Enter 与空格交给它自己处理，避免快捷键抢焦点
+  if (el && el.closest && el.closest("button, a, select, [role='button']")) return;
   // 任何弹窗 / 浮层打开时不拦截，交给弹窗内部处理（如确认按钮）
   if (isAnyModalOpen()) return;
   switch (currentTab) {
