@@ -119,6 +119,7 @@ function refreshAfterUndo(key) {
   else if (key === "poopRecords") { run(renderPoopCalendar); run(updatePoopTodayStatus); run(updatePoopStats); }
   else if (key === "peeRecords") { run(renderPeeCalendar); run(updatePeeTodayStatus); run(updatePeeStats); }
   else if (key === "periodCycles") { run(renderPeriodCalendar); run(updatePeriodStats); run(updatePeriodToggleBtn); run(renderPeriodBarChart); run(renderPeriodCycleTable); }
+  else if (key === "todoRecords") { run(renderTodoCalendar); run(renderTodoList); }
   else if (key === "customReminders") { run(loadReminders, () => run(renderReminderList)); }
   else if (key === "customMealTags") { run(loadCustomTags, () => run(renderMealTags)); }
   else if (key === "customThemes") { run(renderCustomOptions); run(updateCustomTriggerUI); }
@@ -576,7 +577,7 @@ function switchTab(tab, force = false) {
   currentTab = tab;
 
   // 导航高亮
-    ["eat", "drink", "poop", "pee", "period"].forEach(tabName => {
+    ["eat", "drink", "poop", "pee", "period", "todo"].forEach(tabName => {
       const navEl = document.getElementById(`nav${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
       if (navEl) {
         navEl.classList.toggle("active", tabName === tab);
@@ -653,6 +654,10 @@ function switchTab(tab, force = false) {
     initPeriodMoodBtns();
     initPeriodSymptomBtns();
     initPeriodBloodColorBtns();
+  }
+  if (tab === "todo") {
+    renderTodoCalendar();
+    renderTodoList();
   }
 }
 
@@ -5878,7 +5883,8 @@ const DEFAULT_HOME_ITEMS = [
   { tab: "drink", icon: "💧", nameKey: "tabNameDrink", moduleKey: "drinkModule" },
   { tab: "poop", icon: "💩", nameKey: "tabNamePoop", moduleKey: "poopModule" },
   { tab: "pee", icon: "🚽", nameKey: "tabNamePee", moduleKey: "peeModule" },
-  { tab: "period", icon: "🩸", nameKey: "tabNamePeriod", moduleKey: "periodModule" }
+  { tab: "period", icon: "🩸", nameKey: "tabNamePeriod", moduleKey: "periodModule" },
+  { tab: "todo", icon: "📝", nameKey: "tabNameTodo", moduleKey: "todoModule" }
 ];
 
 function renderDefaultHomeOptions() {
@@ -6020,7 +6026,8 @@ const moduleMap = {
   eat:   { page: "pageEat", nav: "navEat", switch: "sbEat" },
   drink: { page: "pageDrink", nav: "navDrink", switch: "sbDrink" },
   poop:  { page: "pagePoop", nav: "navPoop", switch: "sbPoop" },
-  pee:   { page: "pagePee", nav: "navPee", switch: "sbPee" }
+  pee:   { page: "pagePee", nav: "navPee", switch: "sbPee" },
+  todo:  { page: "pageTodo", nav: "navTodo", switch: "sbTodo" }
 };
 
 function applyModuleVisibility() {
@@ -6066,8 +6073,8 @@ function initSidebarGroups() {
 // 加载保存的状态
 function loadModuleStates() {
   chrome.storage.local.get(["moduleStates"], (data) => {
-    const states = data.moduleStates || { eat: true, drink: true, poop: true, pee: true };
-    ["eat","drink","poop","pee"].forEach(key => {
+    const states = data.moduleStates || { eat: true, drink: true, poop: true, pee: true, todo: true };
+    ["eat","drink","poop","pee","todo"].forEach(key => {
       document.getElementById(moduleMap[key].switch).checked = !!states[key];
     });
     applyModuleVisibility();
@@ -6075,15 +6082,15 @@ function loadModuleStates() {
 }
 
 // 监听开关变化
-["eat","drink","poop","pee"].forEach(key => {
+["eat","drink","poop","pee","todo"].forEach(key => {
   document.getElementById(moduleMap[key].switch).addEventListener("change", () => {
     const states = {};
-    ["eat","drink","poop","pee"].forEach(k => { 
+    ["eat","drink","poop","pee","todo"].forEach(k => { 
       states[k] = document.getElementById(moduleMap[k].switch).checked; 
     });
     chrome.storage.local.set({ moduleStates: states }, () => {
       applyModuleVisibility();
-      const _modNames = { eat: t("eatModule"), drink: t("drinkModule"), poop: t("poopModule"), pee: t("peeModule") }; showToast(document.getElementById(moduleMap[key].switch).checked ? t("moduleShown", { name: _modNames[key] }) : t("moduleHidden", { name: _modNames[key] }));
+      const _modNames = { eat: t("eatModule"), drink: t("drinkModule"), poop: t("poopModule"), pee: t("peeModule"), todo: t("todoModule") }; showToast(document.getElementById(moduleMap[key].switch).checked ? t("moduleShown", { name: _modNames[key] }) : t("moduleHidden", { name: _modNames[key] }));
     });
   });
 });
@@ -6102,12 +6109,206 @@ TIME_DISPLAY_MODULES.forEach((key) => {
   });
 });
 
+// ==================== 待 - 待办事项 ====================
+// 数据结构：todoRecords = { "YYYY-MM-DD": [ { id, text, done, createdAt, doneAt } ] }
+let todoYear = new Date().getFullYear();
+let todoMonth = new Date().getMonth();
+let todoSelectedDate = getToday();
+
+function todoDateStr(y, m, d) {
+  return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+function renderTodoCalendar() {
+  const daysEl = document.getElementById("todoCalendarDays");
+  const titleEl = document.getElementById("todoCalendarTitle");
+  if (!daysEl) return;
+  const startWeekday = safeGetDay(todoYear, todoMonth, 1);
+  const daysInMonth = new Date(todoYear, todoMonth + 1, 0).getDate();
+  daysEl.innerHTML = "";
+  for (let i = 0; i < startWeekday; i++) {
+    const emptyCell = document.createElement("div");
+    emptyCell.className = "day-cell empty";
+    daysEl.appendChild(emptyCell);
+  }
+  const today = getToday();
+  for (let day = 1; day <= daysInMonth; day++) {
+    const cell = document.createElement("div");
+    const dateStr = todoDateStr(todoYear, todoMonth, day);
+    cell.textContent = day;
+    cell.className = "day-cell";
+    cell.dataset.date = dateStr;
+    if (dateStr === today) cell.classList.add("today");
+    if (dateStr === todoSelectedDate) cell.classList.add("selected");
+    daysEl.appendChild(cell);
+  }
+  if (titleEl) titleEl.textContent = t("yearMonth", { y: todoYear, m: todoMonth + 1 });
+
+  chrome.storage.local.get(["todoRecords"], (data) => {
+    const records = data.todoRecords || {};
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = todoDateStr(todoYear, todoMonth, day);
+      const cell = daysEl.querySelector(`.day-cell[data-date="${dateStr}"]`);
+      if (!cell) continue;
+      const items = records[dateStr] || [];
+      if (items.length) {
+        cell.classList.add("has-todo");
+        if (items.every((it) => it.done)) cell.classList.add("todo-done");
+      }
+      cell.addEventListener("click", () => {
+        todoSelectedDate = dateStr;
+        renderTodoCalendar();
+        renderTodoList();
+      });
+    }
+  });
+}
+
+function renderTodoList() {
+  const listEl = document.getElementById("todoList");
+  if (!listEl) return;
+  const dateEl = document.getElementById("todoSelectedDate");
+  if (dateEl) dateEl.textContent = formatDateDisplay(todoSelectedDate);
+  chrome.storage.local.get(["todoRecords"], (data) => {
+    const records = data.todoRecords || {};
+    const items = records[todoSelectedDate] || [];
+    const done = items.filter((it) => it.done).length;
+    const progEl = document.getElementById("todoProgressText");
+    if (progEl) progEl.textContent = t("todoProgress", { done, total: items.length });
+    const fillEl = document.getElementById("todoProgressFill");
+    if (fillEl) fillEl.style.width = items.length ? Math.round((done / items.length) * 100) + "%" : "0%";
+    if (!items.length) {
+      listEl.innerHTML = `<div class="todo-empty">${t("todoEmpty")}</div>`;
+      return;
+    }
+    listEl.innerHTML = items.map((it) => `
+      <div class="todo-item${it.done ? " done" : ""}" data-id="${it.id}">
+        <button class="todo-check" data-id="${it.id}" aria-label="${t("todoToggle")}" aria-pressed="${it.done ? "true" : "false"}">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 7"/></svg>
+        </button>
+        <span class="todo-text" data-id="${it.id}"><span class="todo-text-inner">${escapeHtml(it.text || "")}</span></span>
+        <button class="todo-del" data-id="${it.id}" aria-label="${t("deleteTitle")}">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+        </button>
+      </div>
+    `).join("");
+  });
+}
+
+// 写入前显式快照旧值：撤销栈不能依赖 storage 的引用隔离
+function saveTodoRecords(records, beforeRecords) {
+  if (beforeRecords !== undefined) pushUndo("todoRecords", beforeRecords, records);
+  persistRecords("todoRecords", records, () => {
+    renderTodoCalendar();
+    renderTodoList();
+  }, { skipUndo: true });
+}
+function snapshotTodoRecords(records) {
+  try { return JSON.parse(JSON.stringify(records || {})); } catch (e) { return {}; }
+}
+
+function addTodoItem() {
+  const input = document.getElementById("todoAddInput");
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+  chrome.storage.local.get(["todoRecords"], (data) => {
+    const records = data.todoRecords || {};
+    const before = snapshotTodoRecords(records);
+    if (!records[todoSelectedDate]) records[todoSelectedDate] = [];
+    records[todoSelectedDate].push({
+      id: "todo_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      text,
+      done: false,
+      createdAt: Date.now()
+    });
+    input.value = "";
+    saveTodoRecords(records, before);
+  });
+}
+
+function toggleTodoItem(id) {
+  chrome.storage.local.get(["todoRecords"], (data) => {
+    const records = data.todoRecords || {};
+    const before = snapshotTodoRecords(records);
+    const items = records[todoSelectedDate] || [];
+    const item = items.find((it) => it.id === id);
+    if (!item) return;
+    item.done = !item.done;
+    item.doneAt = item.done ? Date.now() : undefined;
+    records[todoSelectedDate] = items;
+    saveTodoRecords(records, before);
+  });
+}
+
+function deleteTodoItem(id) {
+  chrome.storage.local.get(["todoRecords"], (data) => {
+    const records = data.todoRecords || {};
+    const before = snapshotTodoRecords(records);
+    const items = records[todoSelectedDate] || [];
+    const next = items.filter((it) => it.id !== id);
+    if (next.length) records[todoSelectedDate] = next;
+    else delete records[todoSelectedDate];
+    saveTodoRecords(records, before);
+    showToast(t("toastDeleteSuccess"), undoToastOpts());
+  });
+}
+
+function initTodoPage() {
+  const addBtn = document.getElementById("todoAddBtn");
+  const addInput = document.getElementById("todoAddInput");
+  const listEl = document.getElementById("todoList");
+  const prevBtn = document.getElementById("todoPrevMonth");
+  const nextBtn = document.getElementById("todoNextMonth");
+  if (addBtn) addBtn.addEventListener("click", addTodoItem);
+  if (addInput) {
+    addInput.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      e.stopPropagation();
+      addTodoItem();
+    });
+  }
+  if (listEl) {
+    listEl.addEventListener("click", (e) => {
+      const delBtn = e.target.closest(".todo-del");
+      if (delBtn) {
+        e.stopPropagation();
+        deleteTodoItem(delBtn.dataset.id);
+        return;
+      }
+      const checkBtn = e.target.closest(".todo-check");
+      const textEl = e.target.closest(".todo-text");
+      const target = checkBtn || textEl;
+      if (target) {
+        e.stopPropagation();
+        toggleTodoItem(target.dataset.id);
+      }
+    });
+  }
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      todoMonth--;
+      if (todoMonth < 0) { todoMonth = 11; todoYear--; }
+      renderTodoCalendar();
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      todoMonth++;
+      if (todoMonth > 11) { todoMonth = 0; todoYear++; }
+      renderTodoCalendar();
+    });
+  }
+}
+
 // ==================== 初始化 ====================
 document.getElementById("navEat").addEventListener("click", () => switchTab("eat"));
 document.getElementById("navDrink").addEventListener("click", () => switchTab("drink"));
 document.getElementById("navPoop").addEventListener("click", () => switchTab("poop"));
 document.getElementById("navPee").addEventListener("click", () => switchTab("pee"));
 document.getElementById("navPeriod").addEventListener("click", () => switchTab("period"));
+document.getElementById("navTodo").addEventListener("click", () => switchTab("todo"));
 
 // 事件委托：今日记录列表（只绑定一次，避免每次渲染都绑定）
 (function () {
@@ -6191,6 +6392,7 @@ loadModuleStates();
 loadTimeDisplayStates();
 loadUndoStack();
 initSidebarGroups();
+initTodoPage();
 
 // 自定义标签弹窗事件
 document.getElementById("tagModalClose")?.addEventListener("click", closeTagModal);
@@ -8096,10 +8298,11 @@ function persistRecords(key, data, cb, opts) {
 const restorePromptedThisSession = {};
 const BACKUP_MODULE_NAMES = {
   mealRecords: "eatModule", drinkRecords: "drinkModule",
-  poopRecords: "poopModule", peeRecords: "peeModule", periodCycles: "periodModule"
+  poopRecords: "poopModule", peeRecords: "peeModule", periodCycles: "periodModule",
+  todoRecords: "todoModule"
 };
 function restoreAllBackups(cb) {
-  const keys = ["mealRecords", "poopRecords", "peeRecords", "periodCycles"];
+  const keys = ["mealRecords", "poopRecords", "peeRecords", "periodCycles", "todoRecords"];
   const allKeys = keys.concat(keys.map(k => k + "Backup"));
   chrome.storage.local.get(allKeys, (data) => {
     keys.forEach(k => {
@@ -8143,7 +8346,7 @@ function exportBackup() {
   });
 }
 
-const BACKUP_RECORD_KEYS = ["mealRecords", "drinkRecords", "poopRecords", "peeRecords", "periodCycles"];
+const BACKUP_RECORD_KEYS = ["mealRecords", "drinkRecords", "poopRecords", "peeRecords", "periodCycles", "todoRecords"];
 function applyBackupData(payload, cb) {
   chrome.storage.local.get(null, (cur) => {
     Object.keys(payload).forEach(k => pushUndo(k, cur ? cur[k] : undefined, payload[k]));
@@ -8219,7 +8422,7 @@ if (importFile) importFile.addEventListener("change", (e) => {
 
 // ==================== CSV 按模块导出 ====================
 function exportCsv(module) {
-  const keyMap = { eat: "mealRecords", drink: "drinkRecords", poop: "poopRecords", pee: "peeRecords", period: "periodCycles" };
+  const keyMap = { eat: "mealRecords", drink: "drinkRecords", poop: "poopRecords", pee: "peeRecords", period: "periodCycles", todo: "todoRecords" };
   const key = keyMap[module];
   if (!key) return;
   chrome.storage.local.get([key], (data) => {
@@ -8263,6 +8466,12 @@ function exportCsv(module) {
       const records = rec || {};
       for (const d in records) (records[d] || []).forEach((r) => {
         rows.push([d, r.time || "", r.amount ? (amounts[r.amount - 1] || "") : "", r.color ? (colors[r.color - 1] || "") : "", r.remark || "", r.isBackfill ? "是" : ""]);
+      });
+    } else if (module === "todo") {
+      headers = ["日期", "事项", "状态"];
+      const records = rec || {};
+      for (const d in records) (records[d] || []).forEach((it) => {
+        rows.push([d, it.text || "", it.done ? "已完成" : "未完成"]);
       });
     } else if (module === "period") {
       headers = ["开始日期", "结束日期", "持续天数", "周期长度"];
@@ -8376,6 +8585,11 @@ function handleGlobalEnter(e) {
     case "eat":
       if (addMealBtn) addMealBtn.click();
       break;
+    case "todo": {
+      const todoInput = document.getElementById("todoAddInput");
+      if (todoInput) todoInput.focus();
+      break;
+    }
   }
 }
 document.addEventListener("keydown", handleGlobalEnter);

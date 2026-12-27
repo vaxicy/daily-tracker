@@ -98,6 +98,7 @@
       .nav-dot.active.drink { background: var(--primary); }
       .nav-dot.active.poop { background: var(--poop); }
       .nav-dot.active.pee { background: var(--pee); }
+      .nav-dot.active.todo { background: var(--primary2, var(--primary)); }
 
       /* ============ 吃 - 饮食记录 ============ */
       .eat-header {
@@ -696,7 +697,8 @@
       /* 喝酒/吃饭/经期页：酒红系提亮为亮粉，深酒红底上 CR≈4.5:1 */
       body[data-theme="xmas"] .nav-dot.active.drink,
       body[data-theme="xmas"] .nav-dot.active.eat,
-      body[data-theme="xmas"] .nav-dot.active.period {
+      body[data-theme="xmas"] .nav-dot.active.period,
+      body[data-theme="xmas"] .nav-dot.active.todo {
         background: #E590A4;
       }
       /* 撒尿页：绿松石（--pee）已清晰 */
@@ -752,7 +754,8 @@
       /* 喝酒/吃饭/经期页：洋红系提亮为亮粉，深酒紫底上 CR≈4.5:1 */
       body[data-theme="winerose"] .nav-dot.active.drink,
       body[data-theme="winerose"] .nav-dot.active.eat,
-      body[data-theme="winerose"] .nav-dot.active.period {
+      body[data-theme="winerose"] .nav-dot.active.period,
+      body[data-theme="winerose"] .nav-dot.active.todo {
         background: #FF8FB7;
       }
       /* 撒尿页：洋红 --pee 在深紫底可读 */
@@ -1405,6 +1408,119 @@
         line-height: 1;
         pointer-events: auto;
       }
+
+      /* ============ 待 - 待办事项 ============ */
+      .todo-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+      }
+      #pageTodo .day-cell:not(.empty) {
+        background: color-mix(in srgb, var(--primary2, var(--primary)) 8%, transparent);
+      }
+      #pageTodo .day-cell.today {
+        background: color-mix(in srgb, var(--primary2, var(--primary)) 22%, transparent);
+        color: var(--text);
+        font-weight: 700;
+        transform: scale(1.08);
+        z-index: 5;
+      }
+      #pageTodo .day-cell.selected {
+        box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary2, var(--primary)) 55%, transparent);
+      }
+      #pageTodo .day-cell.has-todo::after {
+        content: '';
+        position: absolute;
+        bottom: 3px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--primary2, var(--primary));
+      }
+      #pageTodo .day-cell.todo-done::after {
+        background: color-mix(in srgb, var(--primary2, var(--primary)) 40%, transparent);
+      }
+      .todo-card { padding: 14px 12px 10px; }
+      .todo-header {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+      }
+      .todo-header-date { font-size: 13px; font-weight: 700; color: var(--text); }
+      .todo-progress-text { font-size: 11px; color: var(--muted); white-space: nowrap; }
+      .todo-progress-bar {
+        height: 4px; border-radius: 99px; overflow: hidden; margin-bottom: 10px;
+        background: color-mix(in srgb, var(--text) 12%, transparent);
+      }
+      .todo-progress-fill {
+        height: 100%; width: 0; border-radius: 99px;
+        background: var(--primary2, var(--primary));
+        transition: width 0.25s ease;
+      }
+      .todo-add-row { display: flex; gap: 8px; margin-bottom: 8px; }
+      .todo-add-input {
+        flex: 1; min-width: 0; padding: 8px 10px; font-size: 12px;
+        border: 1px solid var(--card-border, rgba(12,42,77,0.12)); border-radius: 10px;
+        background: var(--card-bg, #fff); color: var(--text);
+      }
+      .todo-add-input:focus {
+        outline: none;
+        border-color: color-mix(in srgb, var(--primary2, var(--primary)) 55%, transparent);
+      }
+      .todo-add-input::placeholder { color: color-mix(in srgb, var(--text) 45%, transparent); }
+      .todo-add-btn {
+        flex-shrink: 0; padding: 8px 12px; font-size: 12px; font-weight: 600;
+        border: none; border-radius: 10px; cursor: pointer;
+        background: color-mix(in srgb, var(--primary2, var(--primary)) 18%, transparent);
+        color: var(--primary-text, var(--primary));
+      }
+      .todo-add-btn:hover { background: color-mix(in srgb, var(--primary2, var(--primary)) 28%, transparent); }
+      .todo-list { display: flex; flex-direction: column; }
+      .todo-item {
+        display: flex; align-items: center; gap: 9px;
+        padding: 9px 2px;
+        border-bottom: 1px solid var(--card-border, rgba(12,42,77,0.08));
+      }
+      .todo-item:last-child { border-bottom: none; }
+      .todo-check {
+        width: 18px; height: 18px; flex-shrink: 0; padding: 0;
+        border: 1.6px solid color-mix(in srgb, var(--text) 28%, transparent);
+        border-radius: 6px; background: transparent; color: transparent;
+        display: flex; align-items: center; justify-content: center; cursor: pointer;
+        transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      }
+      .todo-check svg { opacity: 0; transform: scale(0.6); transition: opacity 0.18s ease, transform 0.18s ease; }
+      .todo-item.done .todo-check {
+        background: var(--primary2, var(--primary));
+        border-color: var(--primary2, var(--primary));
+        color: #fff;
+      }
+      .todo-item.done .todo-check svg { opacity: 1; transform: scale(1); }
+      .todo-text {
+        flex: 1; min-width: 0; font-size: 13px; color: var(--text);
+        word-break: break-word; cursor: pointer;
+      }
+      .todo-text-inner { position: relative; display: inline-block; max-width: 100%; }
+      .todo-item.done .todo-text { color: var(--muted); }
+      .todo-item.done .todo-text-inner::after {
+        content: ''; position: absolute; left: 0; top: 50%; width: 100%; height: 1px;
+        background: currentColor; transform: scaleX(0); transform-origin: left center;
+        animation: todoStrike 0.22s ease forwards;
+      }
+      @keyframes todoStrike { to { transform: scaleX(1); } }
+      .todo-del {
+        width: 20px; height: 20px; flex-shrink: 0; padding: 0;
+        border: none; background: none; color: var(--muted); cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        opacity: 0; transition: opacity 0.15s ease, color 0.15s ease;
+      }
+      .todo-item:hover .todo-del, .todo-del:focus-visible { opacity: 1; }
+      .todo-del:hover { color: var(--text); }
+      .todo-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 18px 0; }
       .nav-btn.eat-nav:hover {
         background: color-mix(in srgb, currentColor 20%, transparent);
       }
@@ -7083,6 +7199,16 @@
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
       </div>
+      <div class="sidebar-item">
+        <div class="sidebar-item-left">
+          <div class="sidebar-item-icon todo-icon">📝</div>
+          <span class="sidebar-item-name" data-i18n="todoModule">待办事项</span>
+        </div>
+        <label class="sb-toggle">
+          <input type="checkbox" id="sbTodo" checked />
+          <div class="sb-track"></div><div class="sb-thumb"></div>
+        </label>
+      </div>
       </div>
 
       <!-- 时间显示：按模块独立控制打卡时刻 -->
@@ -7254,6 +7380,7 @@
             <button class="csv-mod-btn" data-mod="poop" data-i18n="csvPoop">排便</button>
             <button class="csv-mod-btn" data-mod="pee" data-i18n="csvPee">排尿</button>
             <button class="csv-mod-btn" data-mod="period" data-i18n="csvPeriod">经期</button>
+            <button class="csv-mod-btn" data-mod="todo" data-i18n="csvTodo">待办</button>
           </div>
           <button class="csv-chooser-close" id="csvChooserClose">✕</button>
         </div>
@@ -7374,6 +7501,52 @@
       </div>
     </div>
 
+    <!-- ============ 待 - 待办事项页面 ============ -->
+    <div class="page" id="pageTodo">
+      <div class="eat-header">
+        <div class="page-emoji">📝</div>
+        <div>
+          <div class="eat-title" data-i18n="todoTitle">待办事项</div>
+          <div class="eat-sub" data-i18n="todoSub">写下今天要做的事</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="calendar-header">
+          <div class="calendar-title" id="todoCalendarTitle"></div>
+          <div class="calendar-nav">
+            <button class="nav-btn todo-nav" id="todoPrevMonth"></button>
+            <button class="nav-btn todo-nav" id="todoNextMonth"></button>
+          </div>
+        </div>
+        <div class="calendar-grid">
+          <div class="calendar-weekdays">
+            <div class="weekday" data-i18n="wdSun">日</div>
+            <div class="weekday" data-i18n="wdMon">一</div>
+            <div class="weekday" data-i18n="wdTue">二</div>
+            <div class="weekday" data-i18n="wdWed">三</div>
+            <div class="weekday" data-i18n="wdThu">四</div>
+            <div class="weekday" data-i18n="wdFri">五</div>
+            <div class="weekday" data-i18n="wdSat">六</div>
+          </div>
+          <div class="calendar-days" id="todoCalendarDays"></div>
+        </div>
+      </div>
+
+      <div class="card todo-card">
+        <div class="todo-header">
+          <span class="todo-header-date" id="todoSelectedDate"></span>
+          <span class="todo-progress-text" id="todoProgressText"></span>
+        </div>
+        <div class="todo-progress-bar"><div class="todo-progress-fill" id="todoProgressFill"></div></div>
+        <div class="todo-add-row">
+          <input class="todo-add-input" id="todoAddInput" type="text" maxlength="60" data-i18n-placeholder="todoAddPlaceholder" placeholder="添加一条待办…" />
+          <button class="todo-add-btn" id="todoAddBtn" data-i18n="todoAdd">添加</button>
+        </div>
+        <div class="todo-list" id="todoList"></div>
+      </div>
+    </div>
+
     <!-- 底部导航 -->
     <div class="bottom-nav">
       <div class="nav-dot eat active" id="navEat"></div>
@@ -7381,6 +7554,7 @@
       <div class="nav-dot poop" id="navPoop"></div>
       <div class="nav-dot pee" id="navPee"></div>
       <div class="nav-dot period" id="navPeriod"></div>
+      <div class="nav-dot todo" id="navTodo"></div>
     </div>
 
     <div class="toast" id="toast"></div>
