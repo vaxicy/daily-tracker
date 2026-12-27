@@ -1429,6 +1429,8 @@
         transform: scale(1.08);
         z-index: 5;
       }
+      /* 待办页日历 hover 不缩放：避免格子放大导致悬浮卡片抖动（今天格保持自身高亮缩放） */
+      #pageTodo .day-cell:not(.empty):not(.today):hover { transform: none; }
       #pageTodo .day-cell.selected {
         box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary2, var(--primary)) 55%, transparent);
       }
@@ -1521,6 +1523,27 @@
       .todo-item:hover .todo-del, .todo-del:focus-visible { opacity: 1; }
       .todo-del:hover { color: var(--text); }
       .todo-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 18px 0; }
+      /* 悬浮卡片里的待办条目 */
+      .tooltip-poop-count.todo-count { color: var(--primary-text, var(--primary)); }
+      .todo-tooltip-record { display: flex; align-items: center; gap: 6px; }
+      .todo-tooltip-mark {
+        width: 13px; height: 13px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .todo-tooltip-mark.todo-mark-done {
+        border-radius: 50%;
+        background: var(--primary2, var(--primary));
+        color: #fff;
+      }
+      .todo-tooltip-mark.todo-mark-pending {
+        border-radius: 50%;
+        border: 1.5px solid color-mix(in srgb, var(--text) 32%, transparent);
+      }
+      .todo-tooltip-text {
+        font-size: 11px; color: var(--text);
+        max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .todo-tooltip-record.done .todo-tooltip-text { color: var(--muted); text-decoration: line-through; }
       .nav-btn.eat-nav:hover {
         background: color-mix(in srgb, currentColor 20%, transparent);
       }

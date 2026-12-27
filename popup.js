@@ -3545,6 +3545,7 @@ tooltipEl.addEventListener("click", () => {
   if (!activeTooltipDate || !activeTooltipType) return;
   tooltipEl.classList.remove("show");
   const dateStr = activeTooltipDate;
+  if (activeTooltipType === "todo") return; // 待办卡片点击只关闭，不进编辑
   if (activeTooltipType === "eat") {
     chrome.storage.local.get(["mealRecords"], (data) => {
       showEatEditModal(dateStr, data.mealRecords?.[dateStr] || []);
@@ -6155,6 +6156,8 @@ function renderTodoCalendar() {
         cell.classList.add("has-todo");
         if (items.every((it) => it.done)) cell.classList.add("todo-done");
       }
+      cell.addEventListener("mouseenter", (e) => showTodoTooltip(e, dateStr));
+      cell.addEventListener("mouseleave", hideTodoTooltip);
       cell.addEventListener("click", () => {
         todoSelectedDate = dateStr;
         renderTodoCalendar();
@@ -6162,6 +6165,62 @@ function renderTodoCalendar() {
       });
     }
   });
+}
+
+// 悬浮卡片：显示当天待办（已完成 + 未完成）
+let todoTooltipTimeout = null;
+const TODO_TOOLTIP_MAX = 8;
+
+function renderTodoTooltipBody(dateStr, records) {
+  const recordsEl = document.getElementById("tooltipRecords");
+  const countEl = document.getElementById("tooltipCount");
+  const dateEl = document.getElementById("tooltipDate");
+  if (!recordsEl) return;
+  if (dateEl) dateEl.textContent = formatDateDisplay(dateStr);
+  const items = (records || {})[dateStr] || [];
+  if (countEl) {
+    countEl.textContent = "\uD83D\uDCDD " + items.length + t("itemCount");
+    countEl.classList.remove("pee-count", "eat-count");
+    countEl.classList.add("todo-count");
+  }
+  if (!items.length) {
+    recordsEl.innerHTML = '<div class="tooltip-empty">' + t("todoEmpty") + "</div>";
+    return;
+  }
+  const shown = items.slice(0, TODO_TOOLTIP_MAX);
+  const checkSvg = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 7"/></svg>';
+  recordsEl.innerHTML = shown.map((it) => `
+    <div class="tooltip-record todo-tooltip-record${it.done ? " done" : ""}">
+      <span class="todo-tooltip-mark ${it.done ? "todo-mark-done" : "todo-mark-pending"}">${it.done ? checkSvg : ""}</span>
+      <span class="todo-tooltip-text">${escapeHtml(it.text || "")}</span>
+    </div>
+  `).join("") + (items.length > TODO_TOOLTIP_MAX
+    ? `<div class="tooltip-empty">${t("todoMore", { n: items.length - TODO_TOOLTIP_MAX })}</div>`
+    : "");
+}
+
+function showTodoTooltip(e, dateStr) {
+  clearTimeout(todoTooltipTimeout);
+  todoTooltipTimeout = setTimeout(() => {
+    chrome.storage.local.get(["todoRecords"], (data) => {
+      const records = data.todoRecords || {};
+      renderTodoTooltipBody(dateStr, records);
+      positionTooltip(e);
+      activeTooltipDate = dateStr;
+      activeTooltipType = "todo";
+      const tip = document.getElementById("tooltip");
+      if (tip) tip.classList.add("show");
+    });
+  }, 100);
+}
+
+function hideTodoTooltip(e) {
+  clearTimeout(todoTooltipTimeout);
+  if (e && tooltipEl && tooltipEl.contains(e.relatedTarget)) return;
+  tooltipHideTimeout = setTimeout(() => {
+    const tip = document.getElementById("tooltip");
+    if (tip) tip.classList.remove("show");
+  }, 200);
 }
 
 function renderTodoList() {
@@ -6201,6 +6260,11 @@ function saveTodoRecords(records, beforeRecords) {
   persistRecords("todoRecords", records, () => {
     renderTodoCalendar();
     renderTodoList();
+    // 悬浮卡片正开着时同步刷新，保证完成状态实时
+    const tip = document.getElementById("tooltip");
+    if (tip && tip.classList.contains("show") && activeTooltipType === "todo" && activeTooltipDate) {
+      chrome.storage.local.get(["todoRecords"], (d) => renderTodoTooltipBody(activeTooltipDate, d.todoRecords || {}));
+    }
   }, { skipUndo: true });
 }
 function snapshotTodoRecords(records) {
