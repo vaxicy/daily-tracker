@@ -115,7 +115,7 @@ function refreshAfterUndo(key) {
     try { fn(arg); } catch (e) { console.warn("[undo] 刷新失败", key, e); }
   };
   if (key === "mealRecords") { run(updateMealRecords); run(renderEatCalendar); run(renderEatStats); }
-  else if (key === "drinkRecords") { run(updateDrinkUI); run(updateDrinkStats); run(renderDrinkCalendar); run(updateDrinkCounterDisplay); run(updateDrinkTodayList); }
+  else if (key === "drinkRecords") { run(updateDrinkUI); run(updateDrinkStats); run(renderDrinkCalendar); run(updateDrinkCounterDisplay); }
   else if (key === "poopRecords") { run(renderPoopCalendar); run(updatePoopTodayStatus); run(updatePoopStats); }
   else if (key === "peeRecords") { run(renderPeeCalendar); run(updatePeeTodayStatus); run(updatePeeStats); }
   else if (key === "periodCycles") { run(renderPeriodCalendar); run(updatePeriodStats); run(updatePeriodToggleBtn); run(renderPeriodBarChart); run(renderPeriodCycleTable); }
@@ -2216,36 +2216,6 @@ function updateDrinkUI() {
   renderDrinkCalendar();
 }
 
-// 喝水页「今日已喝」时间线：与排便/排尿列表一致，受时间显示开关控制
-function renderDrinkTodayList(records) {
-  const section = document.getElementById("drinkTodaySection");
-  const list = document.getElementById("drinkTodayList");
-  if (!section || !list) return;
-  const todayRecs = (records || {})[getToday()] || [];
-  if (!todayRecs.length) { section.style.display = "none"; return; }
-  section.style.display = "block";
-  const countEl = document.getElementById("drinkTodayCount");
-  if (countEl) countEl.textContent = todayRecs.length + t("times");
-  const showTime = isTimeShown("drink");
-  list.innerHTML = todayRecs.map((rec, i) => {
-    const num = currentLang === "zh" ? toChineseNum(i + 1) : (i + 1);
-    const label = showTime ? (rec.time || "") : recordLabelWithoutTime("drink", { num });
-    return `
-      <div class="record-item" data-index="${i}">
-        <span class="record-time">${label}</span>
-        ${rec.remark ? `<span class="record-remark">${rec.remark}</span>` : ""}
-      </div>`;
-  }).join("");
-}
-function updateDrinkTodayList() {
-  chrome.storage.local.get(["drinkRecords"], (data) => renderDrinkTodayList(data.drinkRecords || {}));
-}
-document.getElementById("drinkTodayHeader")?.addEventListener("click", () => {
-  chrome.storage.local.get(["drinkRecords"], (data) => {
-    showDrinkEditModal(getToday(), (data.drinkRecords || {})[getToday()] || []);
-  });
-});
-
 function updateDrinkStats() {
   // 先从 storage 读取数据，如果主数据丢失，尝试从备份恢复
   chrome.storage.local.get(["drinkRecords", "drinkRecordsBackup"], (data) => {
@@ -2292,8 +2262,6 @@ function updateDrinkStats() {
       `<div class="drink-stat-item"><div class="drink-stat-label">${t("today")}</div><div class="drink-stat-val editable" id="drinkTodayCount" data-tooltip="adjustDrink">${todayCount}</div></div>` +
       `<div class="drink-stat-item"><div class="drink-stat-label">${t("week")}</div><div class="drink-stat-val">${weekCount}</div></div>` +
       `<div class="drink-stat-item"><div class="drink-stat-label">${t("month")}</div><div class="drink-stat-val">${monthCount}</div></div>`;
-
-    renderDrinkTodayList(records);
 
     // 绑定今日数字点击事件
     const todayEl = document.getElementById("drinkTodayCount");
@@ -6019,7 +5987,6 @@ function refreshTimeDisplayViews() {
   updateMealRecords();
   updatePoopTodayStatus();
   updatePeeTodayStatus();
-  updateDrinkTodayList();
 }
 
 // 功能模块映射
