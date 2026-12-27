@@ -6019,6 +6019,7 @@ const moduleMap = {
   drink: { page: "pageDrink", nav: "navDrink", switch: "sbDrink" },
   poop:  { page: "pagePoop", nav: "navPoop", switch: "sbPoop" },
   pee:   { page: "pagePee", nav: "navPee", switch: "sbPee" },
+  period:{ page: "pagePeriod", nav: "navPeriod", switch: "sbPeriod" },
   todo:  { page: "pageTodo", nav: "navTodo", switch: "sbTodo" }
 };
 
@@ -6062,11 +6063,163 @@ function initSidebarGroups() {
   });
 }
 
+// ==================== 侧栏模块拖拽排序 ====================
+// 顺序存 moduleOrder；侧栏 6 行与底部导航 6 个圆点共用同一顺序
+const MODULE_ORDER_DEFAULT = ["eat", "drink", "poop", "pee", "period", "todo"];
+let moduleOrder = MODULE_ORDER_DEFAULT.slice();
+
+function sanitizeModuleOrder(order) {
+  const arr = (Array.isArray(order) ? order : []).filter((k) => MODULE_ORDER_DEFAULT.includes(k));
+  MODULE_ORDER_DEFAULT.forEach((k) => { if (!arr.includes(k)) arr.push(k); });
+  return arr;
+}
+
+function applyModuleOrder(order) {
+  moduleOrder = sanitizeModuleOrder(order);
+  const list = document.getElementById("moduleList");
+  if (list) {
+    moduleOrder.forEach((key) => {
+      const row = list.querySelector(`.sidebar-item[data-module="${key}"]`);
+      if (row) list.appendChild(row); // 移动已有节点，保留开关与拖拽监听
+    });
+  }
+  const nav = document.querySelector(".bottom-nav");
+  if (nav) {
+    moduleOrder.forEach((key) => {
+      const dot = nav.querySelector(`.nav-dot[data-module="${key}"]`);
+      if (dot) nav.appendChild(dot);
+    });
+  }
+  // 默认首页下拉选项顺序跟着排
+  if (Array.isArray(DEFAULT_HOME_ITEMS)) {
+    DEFAULT_HOME_ITEMS.sort((a, b) => moduleOrder.indexOf(a.tab) - moduleOrder.indexOf(b.tab));
+    if (typeof renderDefaultHomeOptions === "function") renderDefaultHomeOptions();
+  }
+}
+
+function saveModuleOrder() {
+  const list = document.getElementById("moduleList");
+  if (!list) return;
+  const order = [...list.querySelectorAll(".sidebar-item[data-module]")].map((el) => el.dataset.module);
+  applyModuleOrder(order);
+  chrome.storage.local.set({ moduleOrder });
+}
+
+function loadModuleOrder() {
+  chrome.storage.local.get(["moduleOrder"], (data) => {
+    applyModuleOrder(data.moduleOrder || MODULE_ORDER_DEFAULT);
+    initModuleDrag();
+  });
+}
+
+function initModuleDrag() {
+  const list = document.getElementById("moduleList");
+  if (!list || list.dataset.dragReady === "1") return;
+  list.dataset.dragReady = "1";
+
+  let drag = null; // { row, ghost, grabOffsetY, pointerId, moved }
+
+  function onPointerMove(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    e.preventDefault();
+    drag.moved = true;
+    drag.ghost.style.top = (e.clientY - drag.grabOffsetY) + "px";
+    // 指针越过其它行的中线就把它换位
+    const rows = [...list.querySelectorAll(".sidebar-item[data-module]")].filter((el) => el !== drag.row);
+    let beforeEl = null;
+    for (const el of rows) {
+      const r = el.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) { beforeEl = el; break; }
+    }
+    if (beforeEl) {
+      if (drag.row.nextElementSibling !== beforeEl) list.insertBefore(drag.row, beforeEl);
+    } else if (list.lastElementChild !== drag.row) {
+      list.appendChild(drag.row);
+    }
+    // 贴近侧栏上下缘时自动滚动
+    const panel = document.getElementById("sidebarPanel");
+    if (panel) {
+      const pr = panel.getBoundingClientRect();
+      if (e.clientY < pr.top + 36) panel.scrollTop -= 10;
+      else if (e.clientY > pr.bottom - 36) panel.scrollTop += 10;
+    }
+  }
+
+  function onPointerUp(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const d = drag;
+    drag = null;
+    document.removeEventListener("pointermove", onPointerMove, true);
+    document.removeEventListener("pointerup", onPointerUp, true);
+    document.removeEventListener("pointercancel", onPointerUp, true);
+    d.ghost.remove();
+    d.row.classList.remove("dragging-source");
+    document.body.classList.remove("module-dragging");
+    if (d.moved) saveModuleOrder();
+  }
+
+  function beginDrag(e, row, pointerId) {
+    const rect = row.getBoundingClientRect();
+    const ghost = row.cloneNode(true);
+    ghost.classList.add("module-drag-ghost");
+    ghost.style.left = rect.left + "px";
+    ghost.style.top = rect.top + "px";
+    ghost.style.width = rect.width + "px";
+    ghost.style.height = rect.height + "px";
+    document.body.appendChild(ghost);
+    row.classList.add("dragging-source");
+    document.body.classList.add("module-dragging");
+    drag = { row, ghost, grabOffsetY: e.clientY - rect.top, pointerId, moved: false };
+    document.addEventListener("pointermove", onPointerMove, true);
+    document.addEventListener("pointerup", onPointerUp, true);
+    document.addEventListener("pointercancel", onPointerUp, true);
+  }
+
+  list.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || drag) return;
+    if (e.target.closest(".sb-toggle, input, label, button")) return; // 开关不参与拖拽
+    const row = e.target.closest(".sidebar-item[data-module]");
+    if (!row) return;
+    const startY = e.clientY;
+    const pointerId = e.pointerId;
+    // 移动超过 5px 才开始拖，避免轻点就触发
+    const disarm = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      document.removeEventListener("pointermove", arm, true);
+      document.removeEventListener("pointerup", disarm, true);
+      document.removeEventListener("pointercancel", disarm, true);
+    };
+    const arm = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      if (Math.abs(ev.clientY - startY) < 5) return;
+      disarm(ev);
+      beginDrag(ev, row, pointerId);
+    };
+    document.addEventListener("pointermove", arm, true);
+    document.addEventListener("pointerup", disarm, true);
+    document.addEventListener("pointercancel", disarm, true);
+  });
+
+  // 键盘替代：聚焦某行后 Alt + ↑/↓ 上下移动
+  list.addEventListener("keydown", (e) => {
+    if (!(e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown"))) return;
+    const row = e.target.closest(".sidebar-item[data-module]");
+    if (!row) return;
+    e.preventDefault();
+    const sib = e.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+    if (!sib) return;
+    if (e.key === "ArrowUp") list.insertBefore(row, sib);
+    else list.insertBefore(sib, row);
+    row.focus();
+    saveModuleOrder();
+  });
+}
+
 // 加载保存的状态
 function loadModuleStates() {
   chrome.storage.local.get(["moduleStates"], (data) => {
-    const states = data.moduleStates || { eat: true, drink: true, poop: true, pee: true, todo: true };
-    ["eat","drink","poop","pee","todo"].forEach(key => {
+    const states = data.moduleStates || { eat: true, drink: true, poop: true, pee: true, period: true, todo: true };
+    ["eat","drink","poop","pee","period","todo"].forEach(key => {
       document.getElementById(moduleMap[key].switch).checked = !!states[key];
     });
     applyModuleVisibility();
@@ -6074,15 +6227,15 @@ function loadModuleStates() {
 }
 
 // 监听开关变化
-["eat","drink","poop","pee","todo"].forEach(key => {
+["eat","drink","poop","pee","period","todo"].forEach(key => {
   document.getElementById(moduleMap[key].switch).addEventListener("change", () => {
     const states = {};
-    ["eat","drink","poop","pee","todo"].forEach(k => { 
+    ["eat","drink","poop","pee","period","todo"].forEach(k => { 
       states[k] = document.getElementById(moduleMap[k].switch).checked; 
     });
     chrome.storage.local.set({ moduleStates: states }, () => {
       applyModuleVisibility();
-      const _modNames = { eat: t("eatModule"), drink: t("drinkModule"), poop: t("poopModule"), pee: t("peeModule"), todo: t("todoModule") }; showToast(document.getElementById(moduleMap[key].switch).checked ? t("moduleShown", { name: _modNames[key] }) : t("moduleHidden", { name: _modNames[key] }));
+      const _modNames = { eat: t("eatModule"), drink: t("drinkModule"), poop: t("poopModule"), pee: t("peeModule"), period: t("periodModule"), todo: t("todoModule") }; showToast(document.getElementById(moduleMap[key].switch).checked ? t("moduleShown", { name: _modNames[key] }) : t("moduleHidden", { name: _modNames[key] }));
     });
   });
 });
@@ -6472,6 +6625,7 @@ initDrinkTimer();
 updateDrinkStats();
 updateBadge();
 loadModuleStates();
+loadModuleOrder();
 loadTimeDisplayStates();
 loadUndoStack();
 initSidebarGroups();

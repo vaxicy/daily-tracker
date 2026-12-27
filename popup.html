@@ -4247,6 +4247,25 @@
       .sidebar-group-toggle:hover { color: var(--text); }
       .sidebar-group-chevron { transition: transform 0.2s ease; }
       .sidebar-group-toggle[aria-expanded="false"] .sidebar-group-chevron { transform: rotate(-90deg); }
+      /* 侧栏模块拖拽排序 */
+      #moduleList .sidebar-item { user-select: none; cursor: grab; }
+      #moduleList .sidebar-item .sb-toggle { cursor: pointer; }
+      #moduleList .sidebar-item:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+        outline-offset: 1px;
+      }
+      .sidebar-item.dragging-source { opacity: 0.32; }
+      .module-drag-ghost {
+        position: fixed;
+        z-index: 10000;
+        margin: 0;
+        pointer-events: none;
+        opacity: 0.97;
+        transform: scale(1.02);
+        background: var(--card-bg, #fff);
+        box-shadow: 0 10px 24px rgba(0,0,0,0.22);
+      }
+      body.module-dragging { user-select: none; cursor: grabbing; }
       .backup-import-btns { flex-direction: column; align-items: stretch; }
       .backup-import-btns .inline-confirm-btn { width: 100%; }
       .sidebar-item {
@@ -7182,7 +7201,8 @@
         <button class="sidebar-close-btn" id="sidebarCloseBtn">×</button>
       </div>
       <div class="sidebar-group" id="groupModules">
-      <div class="sidebar-item">
+      <div id="moduleList">
+      <div class="sidebar-item" data-module="eat" tabindex="0">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon eat-icon">🍽️</div>
           <span class="sidebar-item-name" data-i18n="eatModule">饮食记录</span>
@@ -7192,7 +7212,7 @@
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
       </div>
-      <div class="sidebar-item">
+      <div class="sidebar-item" data-module="drink" tabindex="0">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon drink-icon">🥤</div>
           <span class="sidebar-item-name" data-i18n="drinkModule">喝水提醒</span>
@@ -7202,7 +7222,7 @@
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
       </div>
-      <div class="sidebar-item">
+      <div class="sidebar-item" data-module="poop" tabindex="0">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon poop-icon">💩</div>
           <span class="sidebar-item-name" data-i18n="poopModule">排便打卡</span>
@@ -7212,7 +7232,7 @@
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
       </div>
-      <div class="sidebar-item">
+      <div class="sidebar-item" data-module="pee" tabindex="0">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon pee-icon">💧</div>
           <span class="sidebar-item-name" data-i18n="peeModule">排尿打卡</span>
@@ -7222,7 +7242,7 @@
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
       </div>
-      <div class="sidebar-item">
+      <div class="sidebar-item" data-module="period" tabindex="0">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon period-icon">🩸</div>
           <span class="sidebar-item-name" data-i18n="periodModule">经期记录</span>
@@ -7232,7 +7252,7 @@
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
       </div>
-      <div class="sidebar-item">
+      <div class="sidebar-item" data-module="todo" tabindex="0">
         <div class="sidebar-item-left">
           <div class="sidebar-item-icon todo-icon">📝</div>
           <span class="sidebar-item-name" data-i18n="todoModule">待办事项</span>
@@ -7241,6 +7261,7 @@
           <input type="checkbox" id="sbTodo" checked />
           <div class="sb-track"></div><div class="sb-thumb"></div>
         </label>
+      </div>
       </div>
       </div>
 
@@ -7582,12 +7603,12 @@
 
     <!-- 底部导航 -->
     <div class="bottom-nav">
-      <div class="nav-dot eat active" id="navEat"></div>
-      <div class="nav-dot drink" id="navDrink"></div>
-      <div class="nav-dot poop" id="navPoop"></div>
-      <div class="nav-dot pee" id="navPee"></div>
-      <div class="nav-dot period" id="navPeriod"></div>
-      <div class="nav-dot todo" id="navTodo"></div>
+      <div class="nav-dot eat active" id="navEat" data-module="eat"></div>
+      <div class="nav-dot drink" id="navDrink" data-module="drink"></div>
+      <div class="nav-dot poop" id="navPoop" data-module="poop"></div>
+      <div class="nav-dot pee" id="navPee" data-module="pee"></div>
+      <div class="nav-dot period" id="navPeriod" data-module="period"></div>
+      <div class="nav-dot todo" id="navTodo" data-module="todo"></div>
     </div>
 
     <div class="toast" id="toast"></div>
