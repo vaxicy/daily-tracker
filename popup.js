@@ -2033,6 +2033,7 @@ function showEatTooltip(e, dateStr) {
       positionTooltip(e);
       activeTooltipDate = dateStr;
       activeTooltipType = "eat";
+      document.getElementById("tooltip").classList.remove("tip-todo");
       document.getElementById("tooltip").classList.add("show");
     });
   }, 100);
@@ -2510,6 +2511,7 @@ function showDrinkTooltip(e, dateStr, dayRecords) {
     positionTooltip(e);
     activeTooltipDate = dateStr;
     activeTooltipType = "drink";
+    document.getElementById("tooltip").classList.remove("tip-todo");
     document.getElementById("tooltip").classList.add("show");
   }, 100);
 }
@@ -3478,6 +3480,7 @@ function showPoopTooltip(e, dateStr) {
       positionTooltip(e);
       activeTooltipDate = dateStr;
       activeTooltipType = "poop";
+      document.getElementById("tooltip").classList.remove("tip-todo");
       document.getElementById("tooltip").classList.add("show");
     });
   }, 100);
@@ -4239,6 +4242,7 @@ function showPeeTooltip(e, dateStr) {
       positionTooltip(e);
       activeTooltipDate = dateStr;
       activeTooltipType = "pee";
+      document.getElementById("tooltip").classList.remove("tip-todo");
       document.getElementById("tooltip").classList.add("show");
     });
   }, 100);
@@ -6304,6 +6308,7 @@ function renderTodoCalendar() {
       cell.addEventListener("mouseleave", hideTodoTooltip);
       cell.addEventListener("click", () => {
         todoSelectedDate = dateStr;
+        hideTodoTooltipNow();
         renderTodoCalendar();
         renderTodoList();
       });
@@ -6349,6 +6354,7 @@ function renderTodoTooltipBody(dateStr, records) {
 
 function showTodoTooltip(e, dateStr) {
   clearTimeout(todoTooltipTimeout);
+  clearTimeout(tooltipHideTimeout);
   todoTooltipTimeout = setTimeout(() => {
     chrome.storage.local.get(["todoRecords"], (data) => {
       const records = data.todoRecords || {};
@@ -6357,10 +6363,21 @@ function showTodoTooltip(e, dateStr) {
       activeTooltipDate = dateStr;
       activeTooltipType = "todo";
       const tip = document.getElementById("tooltip");
-      if (tip) tip.classList.add("show");
+      if (tip) {
+        tip.classList.add("tip-todo");
+        tip.classList.add("show");
+      }
       refreshTooltipScrollbar();
     });
   }, 100);
+}
+
+// 立即收起待办悬浮卡片（选中日期、切月时用，避免卡片残留遮挡日历）
+function hideTodoTooltipNow() {
+  clearTimeout(todoTooltipTimeout);
+  clearTimeout(tooltipHideTimeout);
+  const tip = document.getElementById("tooltip");
+  if (tip) tip.classList.remove("show");
 }
 
 function hideTodoTooltip(e) {

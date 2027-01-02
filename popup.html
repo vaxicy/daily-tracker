@@ -3504,6 +3504,8 @@
         opacity: 1;
         cursor: pointer;
       }
+      /* 待办悬浮卡片不拦截鼠标：卡片盖住的日期格仍可悬浮和点击 */
+      .tooltip.tip-todo { pointer-events: none; }
       .tooltip-header {
         display: flex;
         align-items: center;
